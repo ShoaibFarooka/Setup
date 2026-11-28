@@ -114,7 +114,7 @@ Every server response, success or failure, has the same shape (`server/src/utils
 ## Auth contract
 
 - `POST /api/auth/login` `{ identifier, password }` → `data: { token, sessionExpiresAt }` + httpOnly `refreshToken` cookie.
-- `POST /api/auth/refresh-token` (cookie) → new token + new cookie; the old refresh token stops working (rotation).
+- `POST /api/auth/refresh-token` (cookie) → new token + new cookie; the old refresh token stops working (rotation). Two refreshes with the same cookie at the same moment: one gets the new cookie, the others `401` (never two new cookies). The client ends the session only on `401` / `403` from it; any other failure keeps the login.
 - `POST /api/auth/logout` (cookie) ends this device; `POST /api/auth/logout-all` (access token) ends every device.
 - `POST /api/auth/forgot-password` `{ email }` → always the same `200` answer (never reveals whether the account exists); emails a link to `<CLIENT_URL>/reset-password?token=<64 hex>`, valid 30 minutes and once. `500` when email is not configured.
 - `POST /api/auth/reset-password` `{ token, password }` → `200`, ends every session of the account and clears the cookie; `400` with "This reset link is invalid or has expired" for an unknown, used or expired token. New passwords: 8–72 characters with a letter and a number (server `passwordRule`, client `resetPasswordSchema`).

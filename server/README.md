@@ -346,7 +346,7 @@ Protect routes with `authenticateRequest`, and restrict by role with `verifyRole
 | `GET` | `/` | | Server status |
 | `GET` | `/api/health` | | `200` when the database is connected, `503` otherwise (not rate limited) |
 | `POST` | `/api/auth/login` | | Body: `{ identifier, password }` (identifier = email or username). Returns the access token, sets the refresh cookie |
-| `POST` | `/api/auth/refresh-token` | refresh cookie | New access token; the refresh token is replaced |
+| `POST` | `/api/auth/refresh-token` | refresh cookie | New access token; the refresh token is replaced (only while it is still the session's: of two refreshes with the same token at once, one gets `401`) |
 | `POST` | `/api/auth/logout` | refresh cookie | Ends this device's session |
 | `POST` | `/api/auth/logout-all` | access token | Ends the sessions of every device |
 | `POST` | `/api/auth/forgot-password` | | Body: `{ email }`. Emails a reset link when the account exists; the answer is the same either way. `500` when email is not configured |

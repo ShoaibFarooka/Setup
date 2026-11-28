@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthContext } from './authContext';
 import { session } from '@/lib/session';
-import { refreshSession } from '@/lib/axiosInstance';
+import { restoreSession } from '@/lib/axiosInstance';
 
 // Holds the session (who is logged in), not data: data from the server lives in the TanStack Query cache
 const AuthProvider = ({ children }) => {
@@ -13,19 +13,27 @@ const AuthProvider = ({ children }) => {
     // token cookie. No cookie or an expired one simply means nobody is logged in.
     useEffect(() => {
         if (session.getState().status === 'checking') {
-            refreshSession().catch(() => {});
+            restoreSession();
         }
     }, []);
 
-    // Cached server data belongs to the user who was logged in; clear it so the next user never sees it
+    // Cached server data belongs to the user who was logged in; clear it so the next user never sees it. Only when a
+    // session ends: a public page (open without a login) may start loading its data before the first session check
+    // ends, and clearing then would drop that request and leave the page loading forever.
+    const wasLoggedIn = useRef(false);
     useEffect(() => {
-        if (state.status === 'anonymous') {
+        if (state.status === 'authenticated') {
+            wasLoggedIn.current = true;
+        }
+        if (state.status === 'anonymous' && wasLoggedIn.current) {
             queryClient.clear();
+            wasLoggedIn.current = false;
         }
     }, [state.status, queryClient]);
 
     const value = useMemo(() => ({
         status: state.status,
+        error: state.error,
         isAuthenticated: state.status === 'authenticated',
         endedByUser: state.endedByUser,
         startSession: session.start,

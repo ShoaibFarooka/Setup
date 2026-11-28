@@ -111,6 +111,26 @@ describe('POST /api/auth/refresh-token', () => {
         expect(reuse.status).toBe(401);
     });
 
+    // Two tabs refreshing at the same moment send the same cookie. Only one may get a new one: if both did, only the
+    // last saved would work, and a browser keeping the other would be logged out at its next refresh.
+    test('refreshes with the same cookie at the same moment: one new cookie, and it works', async () => {
+        const { user, password } = await createUser();
+        const { cookie } = await loginAs(user.email, password);
+        let current = cookie;
+
+        for (let run = 0; run < 5; run += 1) {
+            const answers = await Promise.all([1, 2, 3].map(() => request(app).post('/api/auth/refresh-token').set('Cookie', current)));
+            // Statuses only: a failure must never print the tokens
+            expect(answers.map((res) => res.status).sort()).toEqual([200, 401, 401]);
+            const granted = answers.find((res) => res.status === 200);
+
+            current = granted.headers['set-cookie'][0].split(';')[0];
+            const next = await request(app).post('/api/auth/refresh-token').set('Cookie', current);
+            expect(next.status).toBe(200);
+            current = next.headers['set-cookie'][0].split(';')[0];
+        }
+    });
+
     test('user deleted after login -> 401 and the session is removed', async () => {
         const { user, password } = await createUser();
         const { cookie } = await loginAs(user.email, password);

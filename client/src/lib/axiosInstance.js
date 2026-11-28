@@ -23,26 +23,46 @@ client.interceptors.request.use((request) => {
 });
 
 // Only one refresh at a time: the server replaces the refresh token on every refresh, so a second refresh
-// sent with the old cookie would fail and log the user out
+// sent with the old cookie would fail and log the user out. In this tab: one shared request (refreshing). Across
+// tabs (they share the cookie): a browser lock, so a second tab waits and then sends the new cookie. Browsers
+// without the Locks API refresh without it.
 let refreshing = null;
+const inTurn = (refresh) => (globalThis.navigator?.locks?.request ? navigator.locks.request('session-refresh', refresh) : refresh());
 
-// New access token from the refresh token cookie. Ends the session when that fails.
+// The server refused the login itself (401: no valid refresh token; 403: not allowed). Any other failure (the server
+// restarting or busy, its database away, a rate limit) says nothing about the login.
+const refusesLogin = (error) => error.status === 401 || error.status === 403;
+
+// New access token from the refresh token cookie. A refused login ends the session. Another failure keeps a running
+// session (only the request that needed the refresh fails), and while restoring after a page load it is reported
+// ('unreachable', with "Try again") instead of being taken for a logout.
 export const refreshSession = () => {
-    refreshing ??= client.post('/api/auth/refresh-token', null, { skipAuth: true, skipRefresh: true })
+    refreshing ??= inTurn(() => client.post('/api/auth/refresh-token', null, { skipAuth: true, skipRefresh: true }))
         .then((response) => {
             const { token } = response.data.data;
             session.start(token);
             return token;
         })
         .catch((error) => {
-            session.end();
-            throw toApiError(error);
+            const apiError = toApiError(error);
+            if (refusesLogin(apiError)) {
+                session.end();
+            } else if (session.getState().status === 'checking') {
+                session.unreachable(apiError);
+            }
+            throw apiError;
         })
         .finally(() => {
             refreshing = null;
         });
 
     return refreshing;
+};
+
+// After a page load, and "Try again" when the server could not answer: the session from the refresh cookie
+export const restoreSession = () => {
+    session.check();
+    return refreshSession().catch(() => {});
 };
 
 // An expired access token (401) is refreshed once and the request sent again.

@@ -56,6 +56,24 @@ test.describe('the session', () => {
         await pageReady(page, 'Profile');
     });
 
+    // All tabs share the refresh cookie, which the server replaces on every refresh. Tabs reloading at the same
+    // moment take turns (a browser lock), so none is sent to the login page and none is left with a dead cookie.
+    test('two tabs reloading at the same moment both stay logged in, again and again', async ({ page, loginAs }) => {
+        await loginAs();
+        await page.goto('/profile');
+        await pageReady(page, 'Profile');
+        const other = await page.context().newPage();
+        await other.goto('/profile');
+        await pageReady(other, 'Profile');
+
+        for (let run = 0; run < 5; run += 1) {
+            await Promise.all([page.reload(), other.reload()]);
+            await pageReady(page, 'Profile');
+            await pageReady(other, 'Profile');
+        }
+        await other.close();
+    });
+
     test('logging out returns to the login page, and protected pages stay closed', async ({ page, loginAs, openMenu }) => {
         await loginAs();
         await page.goto('/dashboard');
