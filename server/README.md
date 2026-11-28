@@ -27,7 +27,7 @@ Express 5 + MongoDB (Mongoose) API boilerplate with authentication, multi-device
 
 ## Requirements
 
-- **Node.js 20.19 or newer**, required by Mongoose 9 (`.nvmrc` pins 24; run `nvm use` if you use nvm).
+- **Node.js 22.12 or newer**, required by Puppeteer 25 (Mongoose 9 needs 20.19; `.nvmrc` pins 24; run `nvm use` if you use nvm).
 - **MongoDB**, local or hosted (e.g. Atlas). Not needed to run the tests.
 
 ## Getting started
@@ -285,9 +285,10 @@ res.type('application/pdf').attachment('users.pdf').send(pdf);
 
 - Normal CSS works (it is Chrome). **Nothing is loaded from the network or the disk** and JavaScript is off, so data printed into a template can never make the server fetch an address: put images and fonts in as `data:` URLs.
 - One browser is started on the first PDF and reused (about a second to start); each PDF gets its own tab, closed afterwards. `closePdfBrowser()` ends it on shutdown (`index.js`).
+- **Tests that print PDFs** (a unit test of a PDF service, or an integration test of a route that answers one) call `closePdfBrowser()` in `afterAll`, as `tests/unit/services/pdf.service.test.js` does: the shared browser otherwise stays open and Jest does not exit until its timeout.
 - `npm install` downloads Puppeteer's Chrome (several hundred MB, into `~/.cache/puppeteer`). On a Linux server or in a container, Chrome needs its system libraries (see Puppeteer's [troubleshooting](https://pptr.dev/troubleshooting)); never turn off Chrome's sandbox (`--no-sandbox`) without a container that isolates it.
-- Puppeteer stays on version 24: version 25 is published as ES modules only, which Jest cannot load without an experimental Node flag.
-- **Known `npm audit` findings (accepted):** Puppeteer 24's own dependencies report "high" advisories: `extract-zip` (path traversal when unzipping), `basic-ftp` via `proxy-agent` (crashes on malicious FTP listings) and `zod` via `chromium-bidi` (memory on huge inputs). None of them handles data from API requests: the first two run only while Puppeteer downloads Chrome (from Google, at `npm install`), and `chromium-bidi` only for the WebDriver BiDi protocol, which `renderPdf` does not use. The fix is Puppeteer 25 or newer: upgrade when Jest can load it without the flag, or earlier if a project needs it (then load it with `await import('puppeteer')` and run Jest with `--experimental-vm-modules`). Any new audit finding outside this list is not accepted by this note.
+- Puppeteer 25 is published as ES modules only. Node 22.12+ loads it with `require` (the server needs nothing special); Jest only with Node's `--experimental-vm-modules`, which `npm test` passes (see "Testing").
+- **`npm audit`:** no findings are accepted; `npm audit` should report none. Two development tools are pinned up through `overrides` in `package.json`: `glob` (14.0.2+) and `minimatch` (11.0.1+), because Jest 30 and nodemon 3 still ask for versions with moderate advisories (a cancelled glob search that keeps reading folders; a slow pattern match). Neither runs in production. Remove an override once Jest and nodemon ask for a fixed version themselves (`npm ls glob minimatch` shows who asks for what).
 
 ### HTTP caching and body size
 
@@ -411,7 +412,10 @@ npm test
 npm test -- tests/unit                       # only unit tests
 npm test -- tests/integration/auth.test.js   # one file
 npm test -- -t "wrong password"              # tests whose name contains this text
+npm test -- --findRelatedTests src/services/auth.service.js   # the tests that load a changed file
 ```
+
+- `npm test` starts Jest with Node's `--experimental-vm-modules`: Puppeteer (the PDFs) is an ES module only, and Jest loads those only with it. Plain Node loads it without (the server itself needs nothing), so always run tests through `npm test` (`npm test -- <args>`), not `npx jest`.
 
 - No MongoDB or `.env` needed: integration tests start a temporary in-memory MongoDB (`tests/helpers/db.js`), and `tests/setup/env.js` provides the variables. Tests never read `server/.env` (dotenv is replaced in that setup file), so results do not depend on your local settings, such as `EMAIL_ENABLED=true`. The first run on a machine downloads the MongoDB binary once.
 - Logs are silent during tests; run `LOG_LEVEL=debug npm test` to see them while debugging. The logger's methods are spied on before every test (`tests/setup/spy-logger.js`), so tests can check what was logged: `expect(logger.error).toHaveBeenCalledWith({ err }, 'Seeding failed')`.

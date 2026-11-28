@@ -64,8 +64,8 @@ Test in proportion to what the change touches; the full run is for shared parts,
 
 ```bash
 # server/
-npx jest --findRelatedTests src/services/auth.service.js         # tests that load the changed files
-npx jest tests/integration/password-reset.test.js                # one test file
+npm test -- --findRelatedTests src/services/auth.service.js     # tests that load the changed files
+npm test -- tests/integration/password-reset.test.js            # one test file
 # client/
 npx vitest related --run src/pages/users/Users/Users.jsx          # tests that import the changed files
 npx playwright test e2e/users.spec.js --project=desktop           # one spec, desktop only

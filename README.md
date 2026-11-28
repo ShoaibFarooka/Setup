@@ -34,7 +34,7 @@ The contract between them (response shape, auth endpoints, status codes) is in [
 
 ## Quick start
 
-Requirements: **Node.js 20.19 or newer** (24 recommended, see `.nvmrc`: `nvm use`) and a **MongoDB** database (local or Atlas).
+Requirements: **Node.js 22.12 or newer** for the server, 20.19 for the client (24 recommended, see `.nvmrc`: `nvm use`) and a **MongoDB** database (local or Atlas).
 
 ```bash
 # 0. Once, in the repository root: installs the pre-commit hook (lints the files you commit)
