@@ -3,6 +3,7 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { http } from 'msw';
 import AuthProvider from '@/contexts/AuthProvider';
 import { session } from '@/lib/session';
+import { saveDraft } from '@/lib/drafts';
 import { createTestQueryClient } from '../../helpers/renderApp';
 import { server } from '../../mocks/server';
 import { API, failure, success } from '../../mocks/responses';
@@ -44,5 +45,17 @@ describe('AuthProvider', () => {
         session.end();
 
         await waitFor(() => expect(queryClient.getQueryData(['private'])).toBeUndefined());
+    });
+
+    // Drafts of long forms may hold personal data: the next person at a shared computer must never see them
+    test('drafts are cleared whenever nobody is logged in', async () => {
+        server.use(http.post(`${API}/api/auth/refresh-token`, () => success({ token: 'access-token-1' })));
+        renderWithAuth();
+        await waitFor(() => expect(session.getState().status).toBe('authenticated'));
+        saveDraft('order', { step: 2, name: 'Ada' });
+
+        session.end();
+
+        await waitFor(() => expect(sessionStorage.getItem('draft:order')).toBeNull());
     });
 });

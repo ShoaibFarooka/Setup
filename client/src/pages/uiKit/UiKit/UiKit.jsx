@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { FiCheckCircle, FiInbox, FiMoreVertical } from 'react-icons/fi';
 import styles from './UiKit.module.css';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
+import ServerErrors from '@/components/ServerErrors/ServerErrors';
+import { ApiError } from '@/lib/apiError';
+import { countryOptions } from '@/utils/countryUtils';
 import {
-    Alert, Avatar, Badge, Button, Card, Checkbox, DescriptionList, DropdownMenu, EmptyState, FormField, IconButton,
-    ImageInput, Input, PaginationHandler, PasswordInput, RadioGroup, SearchSelect, Select, Skeleton, Switch, Table, Tabs, Textarea,
+    Alert, Avatar, Badge, BarList, Button, Card, Checkbox, DailyChart, DescriptionList, DropdownMenu, EmptyState, FormField, IconButton,
+    ImageInput, Input, PaginationHandler, PasswordInput, RadioGroup, SearchSelect, Select, Skeleton, StatTile, Switch, Table, Tabs, Textarea,
+    WizardSteps,
 } from '@/components/ui';
 
 // Every ui component in each tone and state, on one page. It exists only in the E2E build (VITE_UI_KIT, see
@@ -12,12 +16,11 @@ import {
 // checked too), e2e/visual.spec.js screenshots it, and e2e/ui-kit.spec.js tests the controls that need a real
 // browser (SearchSelect with choose()). A new ui component or tone goes on this page.
 const TONES = ['neutral', 'primary', 'success', 'warning', 'danger', 'info'];
-const COUNTRIES = [
-    { value: 'PK', label: 'Pakistan' },
-    { value: 'PT', label: 'Portugal' },
-    { value: 'SA', label: 'Saudi Arabia' },
-    { value: 'SE', label: 'Sweden' },
-];
+// Every country, named in English (utils/countryUtils.js)
+const COUNTRIES = countryOptions('en');
+// Fixed figures, so the screenshots never change: 30 days of orders and revenue
+const DAYS = Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, orders: (i * 7) % 13 + (i % 5 === 0 ? 9 : 2), revenue: ((i * 11) % 17) * 40 }));
+const REFUSED = new ApiError({ status: 400, message: 'Request validation failed', errors: { email: 'Enter a valid email address', phone: 'Phone must be digits only' } });
 const ROWS = [
     { id: 1, name: 'Ada Lovelace', role: 'Admin' },
     { id: 2, name: 'Grace Hopper', role: 'User' },
@@ -29,6 +32,7 @@ const UiKit = () => {
     const [plan, setPlan] = useState('monthly');
     const [notify, setNotify] = useState(true);
     const [avatar, setAvatar] = useState(undefined);
+    const [step, setStep] = useState(2);
 
     return (
         <main className={styles.page}>
@@ -90,6 +94,26 @@ const UiKit = () => {
                     <Switch label="Email notifications" checked={notify} onChange={setNotify} />
                 </div>
                 <RadioGroup label="Plan" name="plan" direction="horizontal" value={plan} onChange={setPlan} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'yearly', label: 'Yearly' }, { value: 'lifetime', label: 'Lifetime', disabled: true }]} />
+            </Card>
+
+            <Card title="Figures">
+                <div className={styles.grid}>
+                    <StatTile label="Users" value="1,284" change={{ current: 120, previous: 100 }} />
+                    <StatTile label="Orders" value="312" change={{ current: 80, previous: 100 }} />
+                    <StatTile label="Refunds" value="0" change={{ current: 0, previous: 0 }} />
+                    <StatTile label="Open tickets" value="7" hint="2 waiting for a reply" />
+                </div>
+                <div className={styles.grid}>
+                    <DailyChart days={DAYS} metrics={[{ key: 'orders', label: 'Orders' }, { key: 'revenue', label: 'Revenue' }]} label="Last 30 days" />
+                    <BarList label="Busiest days" items={[{ key: 'mon', label: 'Monday', value: 48, detail: '25%' }, { key: 'fri', label: 'Friday', value: 36 }, { key: 'sun', label: 'Sunday', value: 12 }]} />
+                </div>
+            </Card>
+
+            <Card title="Steps">
+                <WizardSteps label="Steps" steps={['Customer', 'Items', 'Delivery', 'Review']} current={step} onOpen={setStep} />
+                <div className={styles.stack}>
+                    <ServerErrors error={REFUSED} />
+                </div>
             </Card>
 
             <Card title="Content">

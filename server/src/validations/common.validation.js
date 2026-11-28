@@ -1,5 +1,6 @@
 const yup = require('yup');
 const mongoose = require('mongoose');
+const { COUNTRY_CODES } = require('../utils/countries.util');
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -31,8 +32,12 @@ const statusSchema = yup.object({
 // ?status=active|inactive on list endpoints of records that can be deactivated
 const statusFilter = yup.string().oneOf(['active', 'inactive'], 'status must be active or inactive');
 
+// A country (ISO 3166-1 alpha-2 code, utils/countries.util.js): stored as the code, upper case
+const countryCode = yup.string().trim().uppercase().oneOf(COUNTRY_CODES, 'Choose a country from the list');
+
 module.exports = {
     paginationQuery,
+    countryCode,
     idParams,
     statusSchema,
     statusFilter,

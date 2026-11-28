@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AuthContext } from './authContext';
 import { session } from '@/lib/session';
 import { restoreSession } from '@/lib/axiosInstance';
+import { clearAllDrafts } from '@/lib/drafts';
 
 // Holds the session (who is logged in), not data: data from the server lives in the TanStack Query cache
 const AuthProvider = ({ children }) => {
@@ -28,6 +29,10 @@ const AuthProvider = ({ children }) => {
         if (state.status === 'anonymous' && wasLoggedIn.current) {
             queryClient.clear();
             wasLoggedIn.current = false;
+        }
+        // Drafts of long forms (lib/drafts.js) may hold personal data: gone whenever nobody is logged in
+        if (state.status === 'anonymous') {
+            clearAllDrafts();
         }
     }, [state.status, queryClient]);
 

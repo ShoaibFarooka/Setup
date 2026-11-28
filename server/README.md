@@ -197,6 +197,7 @@ router.get('/', validateQuery(schemas.listSchema), controller.list);            
 - After validation, `req.body` / `req.params` / `req.query` hold the **validated values** (trimmed, converted: `?page=2` becomes the number `2`).
 - A MongoDB id in the URL: `validateParams(idParams)` (`src/validations/common.validation.js`), so a malformed id gets a clear `400` before reaching the database.
 - Uploads: see "File uploads" below.
+- A country: `countryCode` (`common.validation.js`, ISO 3166-1 alpha-2, stored upper case; the list is `src/utils/countries.util.js`, the same as the client's). `countryName(code, language)` names it in any language (`Intl.DisplayNames`), for emails and PDFs.
 
 ### Lists and pagination
 

@@ -63,6 +63,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 
 - Validation rules live in Yup schemas in `validations/<feature>Validations.js`, never inline in components. Forms check them with `validateForm(schema, values)` (`utils/validationUtils.js`) before calling the mutation.
 - The schemas mirror the server's rules for quick feedback; the server stays the authority. When a server rule changes, update the matching schema and its test in `tests/unit/validations/`.
+- A long or multi-step form keeps its draft with `useSessionDraft(key, empty)` (README "Multi-step forms and drafts"): sessionStorage, cleared after submitting and at logout. Never `localStorage`, never a draft kept by hand.
 
 ## Auth and routes
 

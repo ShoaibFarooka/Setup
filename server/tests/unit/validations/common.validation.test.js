@@ -1,5 +1,5 @@
 const yup = require('yup');
-const { idParams, paginationQuery } = require('../../../src/validations/common.validation');
+const { countryCode, idParams, paginationQuery } = require('../../../src/validations/common.validation');
 
 describe('paginationQuery', () => {
     const schema = paginationQuery({ sort: ['name', '-name'], defaultSort: '-name' });
@@ -36,6 +36,17 @@ describe('paginationQuery with extra filters', () => {
 
     test('a value the filter does not know is refused', async () => {
         await expect(schema.validate({ role: 'owner' })).rejects.toThrow('role must be one of: admin, user');
+    });
+});
+
+describe('countryCode', () => {
+    test('a listed code, in any case, is stored upper case', async () => {
+        expect(await countryCode.validate(' pk ')).toBe('PK');
+    });
+
+    test('anything else is refused', async () => {
+        await expect(countryCode.validate('QQ')).rejects.toThrow('Choose a country from the list');
+        await expect(countryCode.validate('Pakistan')).rejects.toThrow('Choose a country from the list');
     });
 });
 
