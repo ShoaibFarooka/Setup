@@ -448,7 +448,7 @@ For fixes on save in VS Code, install the **ESLint** extension (and **EditorConf
 - **HTTPS is required**, otherwise the browser will not store the refresh cookie.
 - `SameSite=Strict` means the client and API must be on the **same site** (e.g. `app.example.com` and `api.example.com` are fine; `example.com` and `example-api.net` are not).
 - `CORS_ORIGINS=https://your-frontend-domain` (no other origin is allowed in production by default).
-- `CLIENT_URL=https://your-frontend-domain` when email is enabled (reset links point there).
+- `CLIENT_URL=https://your-frontend-domain` when email is enabled (reset links point there). If your project prints links to the client anywhere else (QR codes, PDFs), make it required in production in `app.config.js`, so a missing one stops the server at start instead of printing `undefined/...` links.
 - `TRUST_PROXY=1` (or the number of proxies) when running behind Nginx, a load balancer or a hosting platform, so rate limits apply per visitor and the server knows requests arrived over HTTPS (needed for the CORS same-origin check and `req.protocol`).
 - Generate new secrets for production; never reuse development ones.
 - `HOST=0.0.0.0` if the server must be reachable from outside the machine or container.
