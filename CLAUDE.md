@@ -76,7 +76,7 @@ npx playwright test e2e/visual.spec.js -g "users" --update-snapshots   # one pag
 - **No repeat runs:** do not run the same suite again when nothing it covers changed since it passed (for example when splitting work into several commits), unless the user asks.
 - **Report** which level ran and what it did not cover, so the user knows what is and is not verified.
 - **Coverage thresholds** (both parts): statements, functions and lines 90%, branches 85% (`server/jest.config.js`, `client/vite.config.js`); `npm run test:coverage` fails below them. Coverage is ~99% today; raise the floor when it stays higher, never lower it without the user's approval.
-- Until CI exists, the pre-push hook (both unit suites with coverage) is the automatic check, and level 3 is the full one: run it whenever the list above applies. When CI is added, it runs level 3 on every push.
+- **CI** (`.github/workflows/ci.yml`, README "CI") runs level 3 on GitHub after every push and pull request: both parts' lint, unit tests with coverage, the client build with its first-page size budget, and the E2E run **without the screenshot comparisons** (Linux draws text differently from the approved Windows ones). So screenshots stay a local check: look at them before pushing a visible change. The pre-push hook (both unit suites with coverage) stays the quick check that stops a broken push before it leaves the machine; run level 3 locally whenever the list above applies, CI confirms it. A red CI run is fixed before anything else is pushed on top of it.
 
 ## Lists and pagination (contract)
 
