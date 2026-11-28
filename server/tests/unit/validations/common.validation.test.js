@@ -1,3 +1,4 @@
+const yup = require('yup');
 const { idParams, paginationQuery } = require('../../../src/validations/common.validation');
 
 describe('paginationQuery', () => {
@@ -20,6 +21,21 @@ describe('paginationQuery', () => {
         [{ sort: 'password' }, 'sort must be one of: name, -name'],
     ])('%o is refused: %s', async (query, message) => {
         await expect(schema.validate(query)).rejects.toThrow(message);
+    });
+});
+
+// A list with filters of its own adds them to the shared query: paginationQuery(...).shape({ ... })
+describe('paginationQuery with extra filters', () => {
+    const schema = paginationQuery({ sort: ['name'], defaultSort: 'name' })
+        .shape({ role: yup.string().oneOf(['admin', 'user'], 'role must be one of: admin, user') });
+
+    test('a filter is read with the paging values; leaving it out means "all"', async () => {
+        expect(await schema.validate({ role: 'admin', page: '2' })).toEqual({ page: 2, limit: 20, sort: 'name', role: 'admin' });
+        expect(await schema.validate({})).toEqual({ page: 1, limit: 20, sort: 'name' });
+    });
+
+    test('a value the filter does not know is refused', async () => {
+        await expect(schema.validate({ role: 'owner' })).rejects.toThrow('role must be one of: admin, user');
     });
 });
 

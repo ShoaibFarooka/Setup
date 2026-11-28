@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { renderApp, loggedIn } from '../helpers/renderApp';
 import { server } from '../mocks/server';
 import { API, failure, success, testUser } from '../mocks/responses';
+import { api } from '@/lib/axiosInstance';
 
 describe('protected pages', () => {
     beforeEach(() => loggedIn());
@@ -93,19 +94,19 @@ describe('protected pages', () => {
     // While working: the access token expires and the refresh fails because the server restarts. The user stays
     // logged in, on the page; only that request fails.
     test('a refresh that fails while working keeps the user on the page', async () => {
-        const { queryClient } = renderApp({ route: '/dashboard' });
+        renderApp({ route: '/dashboard' });
         await screen.findByRole('heading', { name: 'Dashboard' });
 
         let refreshes = 0;
         server.use(
-            http.get(`${API}/api/users`, () => failure(401, 'Invalid or missing token!')),
+            http.get(`${API}/api/things`, () => failure(401, 'Invalid or missing token!')),
             http.post(`${API}/api/auth/refresh-token`, () => {
                 refreshes += 1;
                 return HttpResponse.error();
             }),
         );
-        // The dashboard's list of newest users (not the account itself, which the layout needs)
-        await queryClient.refetchQueries({ predicate: ({ queryKey }) => queryKey[1] === 'list' });
+        // Any request the page makes while working (not the account itself, which the layout needs)
+        await expect(api.get('/api/things')).rejects.toMatchObject({ status: 0 });
 
         expect(refreshes).toBeGreaterThan(0);
         expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();

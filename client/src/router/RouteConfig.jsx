@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { createElement, lazy } from 'react';
 import { ALL_ROLES, ROLES } from '@/constants/appConstants';
 import LandingRedirect from './LandingRedirect';
 
@@ -31,6 +31,11 @@ const routes = [
     { path: '/forgot-password', element: <ForgotPassword />, guestOnly: true },
     // Open to everyone: the emailed link must work even in a browser where someone is logged in
     { path: '/reset-password', element: <ResetPassword /> },
+
+    // Every ui component on one page, for the E2E tests (axe, screenshots, controls); only in the E2E build
+    // (playwright.config.js). The one place outside appConfig that reads import.meta.env (client CLAUDE.md,
+    // "Config"): checked here, next to the import, the bundler leaves the page out of every other build
+    ...(import.meta.env.VITE_UI_KIT === 'true' ? [{ path: '/ui-kit', element: createElement(lazy(() => import('@/pages/uiKit/UiKit/UiKit'))) }] : []),
 
     // landing and errors
     { path: '/', element: <LandingRedirect />, protected: true, roles: ALL_ROLES, showSidebar: false },

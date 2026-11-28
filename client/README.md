@@ -66,6 +66,7 @@ The server must allow this address in its `CORS_ORIGINS` (`http://localhost:5200
 | Variable | Required | Notes |
 |---|---|---|
 | `VITE_BASE_URL` | ✔ | The server's address, e.g. `http://localhost:5000` (no trailing slash) |
+| `VITE_UI_KIT` | | `true` adds the UI kit page (`/ui-kit`, every ui component in each tone and state). Set only by the E2E build (`playwright.config.js`); a normal build leaves the page out |
 
 Only `src/config/appConfig.js` reads `import.meta.env`; everything else imports `appConfig`. The app stops at startup with a clear message when a required variable is missing.
 
@@ -279,17 +280,54 @@ The dashboard is the example: its heading and "Getting started" card render at o
 
 Every list follows the pagination contract in `../CLAUDE.md`: the client sends `?page=1&limit=20&sort=-createdAt&search=text`, the server answers `data: { items, pagination: { page, limit, totalItems, totalPages } }`.
 
-**The working example is the admin Users page** (`/users`, admins only): copy it for a new list.
+**The recipe** (here for products with a category filter; the server side is in the server README, "Lists and pagination"):
 
-| Piece | File | What it does |
-|---|---|---|
-| Service | `userService.list(params)` | `GET /api/users` with the parameters (empty ones left out of the URL) |
-| Query key | `queryKeys.users.list(params)` | each page / search / sort is cached on its own |
-| Hook | `hooks/useUsers.js` | `useQuery` with `placeholderData: keepPreviousData`: the current page stays on screen while the next one loads (`isPlaceholderData` is then true) |
-| URL state | `hooks/useListParams.js` | page, search and sort live in the address (`?page=2&search=ada&sort=name`), so reload, back button and shared links show the same list. A new search or sort goes back to page 1; page and sort changes are history steps, typing a search is not |
-| Search | `hooks/useDebouncedValue.js` | the request waits until typing stops (300ms): one request per word, not per letter |
-| Page | `pages/users/Users/Users.jsx` | search box, sort, `Table`, `PaginationHandler`, and every state: `Skeleton` on the first load, the table dimmed while the next page loads, `EmptyState` text when nothing matches, an `Alert` with **Try again** on errors |
-| Tests | `tests/integration/users.test.jsx`, `e2e/users.spec.js` | paging, search (and that it sends one request), sort, the address, errors, other roles |
+```js
+// services/productService.js: empty values are left out of the address
+list: (params) => api.get('/api/products', { params: withoutEmpty(params) }),   // withoutEmpty: utils/listUtils.js
+
+// hooks/queryKeys.js: every parameter in the key, so each page / search / sort / filter is cached on its own
+products: { all: ['products'], list: (params) => ['products', 'list', params] },
+
+// hooks/useProducts.js: the current page stays on screen while the next one loads (isPlaceholderData is then true)
+const useProducts = (params) => useQuery({
+    queryKey: queryKeys.products.list(params),
+    queryFn: () => productService.list(params),
+    placeholderData: keepPreviousData,
+});
+
+// pages/products/Products/Products.jsx
+const { page, search, sort, filters, setPage, setSearch, setSort, setFilter, setFilters } =
+    useListParams({ defaultSort: '-createdAt', filters: ['category'] });   // all of it lives in the address
+const [searchText, setSearchText] = useSearchBox(search, setSearch);       // sends once typing pauses
+const products = useProducts({ page, limit: 20, sort, search, ...filters });
+const { items = [], pagination } = products.data ?? {};
+
+<Input type="search" aria-label="Search products" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+<Select aria-label="Category" options={CATEGORY_OPTIONS} placeholder="All categories"
+    value={filters.category} onChange={(event) => setFilter('category', event.target.value)} />
+<Select aria-label="Sort products" options={SORT_OPTIONS} value={sort} onChange={(event) => setSort(event.target.value)} />
+<Button variant="secondary" onClick={() => setFilters({ category: '' })}>Clear filters</Button>   // several filters: one call
+
+{products.isError && <Alert tone="danger" title="..." action={<Button onClick={() => products.refetch()}>Try again</Button>} />}
+{products.isPending ? <Skeleton lines={6} /> : (
+    <>
+        <Table label="Products" columns={columns} data={items} loading={products.isPlaceholderData}
+            emptyText={search ? `No products match "${search}"` : 'No products yet'} />
+        {pagination.totalItems > 0 && <PaginationHandler count={items.length} totalCount={pagination.totalItems}
+            pageIndex={pagination.page} totalPages={pagination.totalPages} handlePageChange={setPage} />}
+    </>
+)}
+```
+
+| Piece | What it does |
+|---|---|
+| `hooks/useListParams.js` | page, search, sort and the list's filters live in the address (`?page=2&search=ada&category=books`), so reload, the back button and shared links show the same list. A new search, sort or filter goes back to page 1; page, sort and filter changes are history steps, typing a search is not. `setFilters({ a: '', b: '' })` changes several at once: calling `setFilter` once per filter would keep only the last change |
+| `hooks/useSearchBox.js` | the search box's text: sent (trimmed) once typing pauses for 300ms (`useDebouncedValue`), one request per word, not per letter. When the address changes by itself (Back, a link to another search), the box shows that search instead of sending its own text again |
+| `utils/listUtils.js` | `withoutEmpty(params)` for the service |
+| `components/ui/PaginationHandler` | below |
+
+**The working example** is the admin Users page (`/users`; `pages/users/Users/Users.jsx`, `hooks/useUsers.js`, `userService.list`, `tests/integration/users.test.jsx`, `e2e/users.spec.js`), with every state: `Skeleton` on the first load, the table dimmed while the next page loads, an empty message naming the search, an `Alert` with **Try again** on errors. A project usually removes it early (root README, "Starting a new project", step 5); the recipe above and the hooks' own tests (`tests/unit/hooks/listHooks.test.jsx`) do not depend on it.
 
 `components/ui/PaginationHandler` shows "Showing 20 / 28 (Page 1 of 2)" with previous / page numbers / next buttons. It only displays pages and reports clicks.
 
@@ -301,10 +339,10 @@ Every list follows the pagination contract in `../CLAUDE.md`: the client sends `
 
 1. The server pages the data; never fetch everything and page in the browser.
 2. Page, search, sort and filters live in the URL (`useListParams`), never only in component state.
-3. Search inputs are debounced (`useDebouncedValue`).
+3. Search boxes use `useSearchBox` (it waits for typing to pause, and follows Back and links).
 4. Query keys include every parameter; use `keepPreviousData`.
 5. Every state is designed: first load, loading the next page, empty (with the search in the message), error with a retry.
-6. Changing search, sort or a filter goes back to page 1.
+6. Changing search, sort or a filter goes back to page 1; clearing several filters is one `setFilters` call.
 7. Very long lists that must show many rows at once are virtualized (Ant Design `Table` has `virtual`), not rendered all at once.
 
 ## UI components
@@ -320,7 +358,7 @@ The simple components are our own (CSS Modules + theme tokens), so every project
 | Group | Components | Built on |
 |---|---|---|
 | Actions | `Button` (primary, secondary, ghost, ghostInverse for brand-coloured areas, danger, dangerOutline; sm/md/lg; `loading`), `IconButton` (icon only, `label` required), `TextLink` (a link in text: `to` for a page of the app, `href` for another site, opened safely in a new tab; primary/muted), `DropdownMenu` | own; DropdownMenu: Ant Design |
-| Forms | `FormField` (label + control + hint + error, linked for screen readers), `Input`, `PasswordInput`, `Textarea`, `Select` (native), `Checkbox`, `RadioGroup`, `Switch` | own |
+| Forms | `FormField` (label + control + hint + error, linked for screen readers), `Input`, `PasswordInput`, `Textarea`, `Select` (native, short lists), `SearchSelect` (type to find a choice: long lists, `multiple`, `onSearch` for choices from the server; loads on first use; `notFoundText`, `loadingText`), `Checkbox`, `RadioGroup`, `Switch` | own; SearchSelect: Ant Design |
 | Content | `Card` (`title`, `actions`, `padding`), `DescriptionList`, `Table`, `Tabs`, `Badge`, `Avatar`, `Divider`, `PaginationHandler` | own; Table, Tabs: Ant Design |
 | Feedback | `Alert`, `EmptyState` (empty lists, 404, errors, done screens; tones `neutral`, `success`, `warning`, `danger`), `Spinner`, `Skeleton`, `Tooltip`, `Modal`, `toast.success/error/warning/info()` (a success stays 5 seconds, the others 3), `confirm({ title, confirmText, danger, onConfirm })` | own; Tooltip, Modal, toast, confirm: Ant Design |
 | Setup | `UiProvider` (themes Ant Design, used once in `App.jsx`) | |
@@ -547,6 +585,13 @@ npx playwright show-report                   # the HTML report of the last run
 **Writing tests:** import `test`, `expect`, `accounts`, `pageReady` from `e2e/fixtures.js`. `loginAs(account)` logs in through the API (each test gets its own session; the server replaces the refresh token on every use, so a shared saved login would not work); `openMenu()` opens the phone drawer. Find elements by role and name, as in the unit tests. The accounts are in `server/scripts/e2e-accounts.json` and only exist in the E2E server's temporary database.
 
 **Emails:** the E2E server sends nothing; it writes every email to a temporary folder (`<temp>/e2e-outbox/<recipient>.json`, the newest per recipient). `clearEmail(to)` forgets the last one, `readEmail(to)` waits for the next and returns `{ to, subject, text, html }` (see `password-reset.spec.js`). A test that changes an account (password, "log out everywhere") gets its own account and runs on one project only.
+
+**The UI kit page** (`/ui-kit`, `pages/uiKit/UiKit/`) shows every ui component in each tone and state. It exists only in the E2E build (`VITE_UI_KIT=true`, set in `playwright.config.js`; a normal build leaves it out entirely), so axe checks colours no app page shows yet (`a11y.spec.js`), its screenshots catch a change to any component (`visual.spec.js`), and `ui-kit.spec.js` tests the controls that need a real browser. A new ui component, variant or tone goes on it.
+
+**Testing a SearchSelect** (Ant Design's select):
+
+- **E2E:** `choose(page, combobox, search, { text })` from `e2e/fixtures.js` picks an option and checks the field shows it, retrying a click the list ignored while it redraws (`ui-kit.spec.js` uses it). Afterwards press Escape or click elsewhere: the list can stay open over what is below. Before a screenshot, wait until no `[aria-busy="true"]` placeholder is left (shown while its code loads).
+- **Unit tests (jsdom):** Ant Design keeps a second, hidden list for screen readers whose options are named by value, so `getByRole('option', { name: 'Pakistan' })` finds the hidden one: click the visible option by its text in the newest `.ant-select-dropdown` (`tests/unit/ui/SearchSelect.test.jsx`). Enter on a highlighted option does not choose it in jsdom.
 
 **Screenshots:**
 

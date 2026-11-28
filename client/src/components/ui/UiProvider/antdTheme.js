@@ -45,8 +45,26 @@ export const getAntdTheme = (theme) => {
         }
     });
 
+    // The select (ui/SearchSelect) looks like our own inputs (ui/Input): their muted background and text size. Its
+    // placeholder is real text (an input's is not), so accessibility checks hold it to text contrast on that
+    // background: the secondary text colour, not the paler placeholder one
+    const components = {};
+    const muted = read('--color-surface-muted');
+    const placeholder = read('--color-text-muted');
+    // Ant Design wants pixels; the token is in rem (relative to the page's root font size)
+    const size = read('--font-size-md');
+    const fontSize = size.endsWith('rem') ? parseFloat(size) * parseFloat(styles.fontSize || '16') : parseFloat(size);
+    if (muted || placeholder || !Number.isNaN(fontSize)) {
+        components.Select = {
+            ...(muted && { selectorBg: muted }),
+            ...(placeholder && { colorTextPlaceholder: placeholder }),
+            ...(!Number.isNaN(fontSize) && { fontSize }),
+        };
+    }
+
     return {
         algorithm: theme === 'dark' ? antdThemes.darkAlgorithm : antdThemes.defaultAlgorithm,
         token,
+        components,
     };
 };

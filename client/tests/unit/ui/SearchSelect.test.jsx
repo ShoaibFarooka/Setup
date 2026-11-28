@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import ThemeProvider from '@/contexts/ThemeProvider';
+import { FormField, SearchSelect, UiProvider } from '@/components/ui';
+
+const COUNTRIES = [
+    { value: 'PK', label: 'Pakistan' },
+    { value: 'PT', label: 'Portugal' },
+    { value: 'SA', label: 'Saudi Arabia' },
+];
+
+// Controlled like in a form, inside a FormField
+const Field = ({ initial = '', error, onValue = () => {}, ...props }) => {
+    const [value, setValue] = useState(initial);
+    return (
+        <FormField label="Country" error={error}>
+            <SearchSelect
+                options={COUNTRIES}
+                value={value}
+                onChange={(next) => {
+                    setValue(next);
+                    onValue(next);
+                }}
+                {...props}
+            />
+        </FormField>
+    );
+};
+
+const renderUi = (ui) => {
+    render(<ThemeProvider><UiProvider>{ui}</UiProvider></ThemeProvider>);
+    return userEvent.setup();
+};
+
+// Ant Design keeps a second, hidden list for screen readers whose options are named by value: pick from the visible
+// list (the newest dropdown), by its text. In jsdom the list of an earlier open can stay in the page.
+const openList = () => [...document.querySelectorAll('.ant-select-dropdown')].at(-1);
+const option = (text) => within(openList()).getByText(text);
+
+describe('SearchSelect', () => {
+    test('is the labelled control of its FormField; typing narrows the choices by label', async () => {
+        const onValue = vi.fn();
+        const user = renderUi(<Field onValue={onValue} />);
+        // Its code loads on first use
+        const box = await screen.findByRole('combobox', { name: 'Country' });
+
+        await user.type(box, 'po');
+        await waitFor(() => expect(within(openList()).queryByText('Pakistan')).not.toBeInTheDocument());
+        await user.click(option('Portugal'));
+
+        expect(onValue).toHaveBeenLastCalledWith('PT');
+    });
+
+    test('multiple: several choices, as an array', async () => {
+        const onValue = vi.fn();
+        const user = renderUi(<Field multiple initial={[]} onValue={onValue} />);
+        const box = await screen.findByRole('combobox', { name: 'Country' });
+
+        await user.click(box);
+        await user.click(option('Pakistan'));
+        await user.click(option('Saudi Arabia'));
+
+        expect(onValue).toHaveBeenLastCalledWith(['PK', 'SA']);
+    });
+
+    // The options come from the server for what was typed: nothing is filtered here
+    test('onSearch: asks for what is typed and shows the options it gets', async () => {
+        const onSearch = vi.fn();
+        const user = renderUi(<Field onSearch={onSearch} options={[{ value: 'x', label: 'Found on the server' }]} />);
+        const box = await screen.findByRole('combobox', { name: 'Country' });
+
+        await user.type(box, 'zz');
+
+        expect(onSearch).toHaveBeenLastCalledWith('zz');
+        expect(option('Found on the server')).toBeInTheDocument();
+    });
+
+    test('says when nothing matches, and while it is loading', async () => {
+        const user = renderUi(
+            <>
+                <Field notFoundText="No such country" />
+                <FormField label="Company"><SearchSelect options={[]} loading loadingText="Fetching" /></FormField>
+            </>,
+        );
+
+        await user.type(await screen.findByRole('combobox', { name: 'Country' }), 'xyz');
+        expect(option('No such country')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('combobox', { name: 'Company' }));
+        expect(option('Fetching')).toBeInTheDocument();
+    });
+
+    test('an error in its FormField marks it invalid and describes it', async () => {
+        renderUi(<Field error="Choose a country" />);
+
+        const box = await screen.findByRole('combobox', { name: 'Country' });
+
+        expect(box).toHaveAttribute('aria-invalid', 'true');
+        // Ant Design's own error look (the red border)
+        expect(box.closest('.ant-select')).toHaveClass('ant-select-status-error');
+        expect(box).toHaveAccessibleDescription('Choose a country');
+    });
+});

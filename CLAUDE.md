@@ -84,7 +84,7 @@ Every endpoint that returns a list is paginated; none returns all documents at o
 
 - **Query:** `?page=1&limit=20`. `page` starts at 1; `limit` defaults to 20 and is at most 100. Optional `sort` (only values the endpoint allows, `-` prefix for descending, e.g. `sort=-createdAt`) and `search` (free text, trimmed).
 - **Response:** `data: { items: [...], pagination: { page, limit, totalItems, totalPages } }`. An empty list is `items: []` with `totalItems: 0`, never a 404.
-- **Server:** validate with `paginationQuery(...)` and read with `paginate(...)` (`server/README.md`, "Lists and pagination"). **Client:** `PaginationHandler` plus a query hook keyed by the parameters (`client/README.md`, "Lists with pagination"); the example is the admin **Users** page (`GET /api/users`).
+- **Server:** validate with `paginationQuery(...)` and read with `paginate(...)` (`server/README.md`, "Lists and pagination"). **Client:** `PaginationHandler` plus a query hook keyed by the parameters (`client/README.md`, "Lists with pagination", with the recipe as code); the working example is the admin **Users** page (`GET /api/users`), which a project may remove (README, "Starting a new project", step 5).
 
 ## Running both
 

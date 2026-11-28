@@ -202,16 +202,18 @@ router.get('/', validateQuery(schemas.listSchema), controller.list);            
 Every list endpoint is paginated (the contract is in `../CLAUDE.md`): `?page=1&limit=20&sort=-createdAt&search=text` → `data: { items, pagination: { page, limit, totalItems, totalPages } }`. Never return all documents of a collection.
 
 ```js
-// validations: the allowed sorts (indexed fields only) and the default
-const listProductsQuery = paginationQuery({ sort: ['name', '-name', 'createdAt', '-createdAt'], defaultSort: '-createdAt' });
+// validations: the allowed sorts (indexed fields only) and the default; filters of this list added with .shape()
+const listProductsQuery = paginationQuery({ sort: ['name', '-name', 'createdAt', '-createdAt'], defaultSort: '-createdAt' })
+    .shape({ category: yup.string().oneOf(CATEGORIES, 'category must be one of: ...') });   // ?category=books; left out = all
 
 // route
 router.get('/', authenticateRequest, validateQuery(listProductsQuery), productController.list);
 
 // repository: paginate() reads lean, counts in parallel, sorts with _id as a tie-breaker (stable pages)
-const listProducts = ({ search, page, limit, sort }) => paginate(Product, {
-    filter: searchFilter(search, ['name', 'sku']),   // escaped, case-insensitive "contains"
-    projection: { name: 1, price: 1, createdAt: 1 },
+const listProducts = ({ search, category, page, limit, sort }) => paginate(Product, {
+    filter: { ...searchFilter(search, ['name', 'sku']), ...(category && { category }) },   // escaped, case-insensitive "contains"
+    projection: { name: 1, price: 1, supplier: 1, createdAt: 1 },
+    populate: { path: 'supplier', select: 'name' },   // optional: referenced documents, only the fields needed
     page, limit, sort,
 });
 ```
@@ -220,7 +222,7 @@ const listProducts = ({ search, page, limit, sort }) => paginate(Product, {
 - A page after the last one is `items: []`, not a `404`.
 - Every field you sort or filter by needs an index in the model (`schema.index({ createdAt: -1, _id: -1 })`), including `_id` as the tie-breaker.
 - `searchFilter` uses a regular expression, which is fine for small and medium collections. For large ones (hundreds of thousands of documents), use a MongoDB text index or Atlas Search instead.
-- The example is `GET /api/users` (`user.validation.js`, `user.repository.js`, `tests/integration/users-list.test.js`).
+- `paginate` itself is tested in `tests/integration/pagination.test.js`, extra filters in `tests/unit/validations/common.validation.test.js`. The working example is `GET /api/users` (`user.validation.js`, `user.repository.js`, `tests/integration/users-list.test.js`); a project usually removes it (root README, "Starting a new project", step 5).
 
 ### Database queries
 

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { THEMES, accounts, expect, pageReady, test } from './fixtures';
+import { THEMES, accounts, expect, pageReady, test, waitForTexts } from './fixtures';
 
 // Automatic accessibility checks (axe) of every page in both themes: contrast, labels, roles, landmarks, ...
 // Serious and critical problems fail the test; the message lists each problem and where it is.
@@ -12,6 +12,8 @@ const PAGES = [
     { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
     { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)' },
+    // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
+    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'] },
 ];
 
 const describeViolations = (violations) => violations
@@ -27,9 +29,7 @@ for (const theme of THEMES) {
             }
             await page.goto(path);
             await pageReady(page, heading);
-            if (waitFor) {
-                await expect(page.getByText(waitFor)).toBeVisible();
-            }
+            await waitForTexts(page, waitFor);
 
             const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
             const serious = violations.filter((violation) => ['serious', 'critical'].includes(violation.impact));

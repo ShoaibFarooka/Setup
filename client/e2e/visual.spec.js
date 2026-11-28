@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { THEMES, accounts, expect, fillMenu, pageReady, test } from './fixtures';
+import { THEMES, accounts, expect, fillMenu, pageReady, test, waitForTexts } from './fixtures';
 
 // Screenshots compared with approved ones (e2e/__screenshots__): an unintended visual change fails the test
 // and test-results/ gets the expected, actual and diff images. After an intended design change, look at the new
@@ -14,6 +14,8 @@ const PAGES = [
     { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
     { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)' },
+    // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
+    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
 ];
 
 // Values that change between runs (dates of the test data) are marked data-varies by the page: table cells are
@@ -30,7 +32,7 @@ const sizes = (projectName) => (projectName === 'desktop'
     : [{ label: 'phone', viewport: null }]);
 
 for (const theme of THEMES) {
-    for (const { name, path, heading, loggedIn, account, waitFor } of PAGES) {
+    for (const { name, path, heading, loggedIn, account, waitFor, fullPage = false } of PAGES) {
         test(`${name} looks as approved (${theme})`, async ({ page, loginAs }, testInfo) => {
             await page.emulateMedia({ colorScheme: theme });
             if (loggedIn) {
@@ -42,10 +44,8 @@ for (const theme of THEMES) {
                 }
                 await page.goto(path);
                 await pageReady(page, heading);
-                if (waitFor) {
-                    await expect(page.getByText(waitFor)).toBeVisible();
-                }
-                await expect(page).toHaveScreenshot(`${name}-${theme}-${label}.png`, varying(page));
+                await waitForTexts(page, waitFor);
+                await expect(page).toHaveScreenshot(`${name}-${theme}-${label}.png`, { ...varying(page), fullPage });
             }
         });
     }

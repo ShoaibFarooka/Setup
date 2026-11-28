@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import styles from './Users.module.css';
 import { ROLE_LABELS, ROLES } from '@/constants/appConstants';
 import useUsers from '@/hooks/useUsers';
 import useListParams from '@/hooks/useListParams';
-import useDebouncedValue from '@/hooks/useDebouncedValue';
+import useSearchBox from '@/hooks/useSearchBox';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
 import { Alert, Avatar, Badge, Button, Card, Input, PaginationHandler, Select, Skeleton, Table } from '@/components/ui';
 
@@ -43,18 +42,11 @@ const columns = [
 ];
 
 // Example list page (admins): the pagination contract end to end. Page, search and sort live in the URL
-// (useListParams), the search waits until typing stops (useDebouncedValue), every combination is cached
-// separately (useUsers), and the current page stays visible while the next one loads.
+// (useListParams), the search box sends once typing stops and follows Back and links (useSearchBox), every
+// combination is cached separately (useUsers), and the current page stays visible while the next one loads.
 const Users = () => {
     const { page, search, sort, setPage, setSearch, setSort } = useListParams({ defaultSort: '-createdAt' });
-    const [searchText, setSearchText] = useState(search);
-    const debouncedSearch = useDebouncedValue(searchText.trim());
-
-    useEffect(() => {
-        if (debouncedSearch !== search) {
-            setSearch(debouncedSearch);
-        }
-    }, [debouncedSearch, search, setSearch]);
+    const [searchText, setSearchText] = useSearchBox(search, setSearch);
 
     const users = useUsers({ page, limit: PAGE_SIZE, sort, search });
     const { items = [], pagination } = users.data ?? {};
