@@ -90,7 +90,7 @@ Every endpoint that returns a list is paginated; none returns all documents at o
 
 - Server: `cd server && npm run dev` (port 5000). Client: `cd client && npm run dev` (port 5200).
 - The client finds the server through `VITE_BASE_URL` (`client/.env`); the server allows the client through `CORS_ORIGINS` (`http://localhost:5200` by default in development).
-- Node: `.nvmrc` (24). The root `package.json` only holds repository tooling (husky): a **pre-commit** hook lints and fixes the staged files of both parts (lint-staged); a **pre-push** hook runs both unit suites with their coverage thresholds (`test:coverage`, about 3 minutes). Never skip them (`--no-verify`) without the user's approval; fix the reported error instead.
+- Node: `.nvmrc` (24). The root `package.json` only holds repository tooling (husky): a **pre-commit** hook lints and fixes the staged files of both parts (lint-staged); a **pre-push** hook runs both unit suites with their coverage thresholds (`test:coverage`, about 3 minutes), and skips each part whose code in the pushed commits already passed (`scripts/unit-tests.js`). To run both suites, use `npm test` in the root: each part's pass is remembered for that exact code (its folder plus the root tooling, tracked and new files; root docs left out), so the push after it is instant, and after an edit only the changed part runs again. Never skip them (`--no-verify`) without the user's approval; fix the reported error instead.
 
 ## End-to-end tests (both parts together)
 

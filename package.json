@@ -3,6 +3,7 @@
   "private": true,
   "description": "Tooling for the whole repository; the apps are in server/ and client/ (each with its own package.json and .lintstagedrc.json)",
   "scripts": {
+    "test": "node scripts/unit-tests.js",
     "prepare": "husky"
   },
   "devDependencies": {

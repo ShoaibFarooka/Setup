@@ -1,2 +1,4 @@
-# Before every commit: lint (and auto-fix) only the staged files, with each part's own ESLint config
-npx lint-staged
+# Before every commit: lint (and auto-fix) only the staged files, with each part's own ESLint config.
+# --max-arg-length: a long list of files is split over several ESLint runs; otherwise a big commit (a new project's
+# first one) fails on Windows ("The command line is too long", about 8,000 characters for a whole command).
+npx lint-staged --max-arg-length 7000

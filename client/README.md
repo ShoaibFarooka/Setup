@@ -50,7 +50,7 @@ The server must allow this address in its `CORS_ORIGINS` (`http://localhost:5200
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the dev server with hot reload on port 5200 |
+| `npm run dev` | Start the dev server with hot reload on port 5200 (stops with an error when the port is taken: the server's CORS allows only that address) |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Run all tests once |

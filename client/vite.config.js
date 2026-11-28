@@ -17,6 +17,13 @@ export default defineConfig({
     },
     server: {
         port: 5200,
+        // Stop when 5200 is taken instead of moving to 5201: the server's CORS allows only this address, so the app
+        // would open and every request fail with "Not allowed by CORS"
+        strictPort: true,
+        // Test and build output, rewritten by the hundreds on every run: watching it only costs the dev server CPU
+        watch: {
+            ignored: ['**/coverage/**', '**/dist/**', '**/dist-e2e/**', '**/playwright-report/**', '**/test-results/**'],
+        },
     },
     build: {
         outDir: 'dist',

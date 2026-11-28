@@ -17,6 +17,11 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
+  "nodemonConfig": {
+    "ignore": [
+      "tests/**"
+    ]
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -49,5 +54,11 @@
     "nodemon": "^3.1.14",
     "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2"
+  },
+  "allowScripts": {
+    "bcrypt": true,
+    "mongodb-memory-server": true,
+    "puppeteer": true,
+    "@parcel/watcher": true
   }
 }

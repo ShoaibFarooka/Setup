@@ -2,9 +2,9 @@ jest.mock('../../../src/database/connection');
 jest.mock('../../../src/repositories/user.repository');
 jest.mock('../../../src/services/user.service');
 
-const mongoose = require('mongoose');
 const config = require('../../../src/configs/app.config');
 const connectDB = require('../../../src/database/connection');
+const { disconnectDB } = require('../../../src/database/connection');
 const userRepository = require('../../../src/repositories/user.repository');
 const userService = require('../../../src/services/user.service');
 const logger = require('../../../src/utils/logger.util');
@@ -15,7 +15,6 @@ const admin = { name: 'Admin', username: 'Admin', email: 'Admin@Example.com', pa
 describe('admin.seeder', () => {
     beforeEach(() => {
         config.admin = { ...admin };
-        jest.spyOn(mongoose, 'disconnect').mockResolvedValue();
     });
 
     afterEach(() => {
@@ -45,7 +44,7 @@ describe('admin.seeder', () => {
 
         expect(connectDB).toHaveBeenCalledWith(config.databaseUri);
         expect(userService.createUser).toHaveBeenCalledWith(admin, 'admin');
-        expect(mongoose.disconnect).toHaveBeenCalled();
+        expect(disconnectDB).toHaveBeenCalled();
     });
 
     test('looks for an existing user by lowercase email or username', async () => {
@@ -65,7 +64,7 @@ describe('admin.seeder', () => {
 
         expect(userService.createUser).not.toHaveBeenCalled();
         expect(logger.info).toHaveBeenCalledWith({ username: 'Admin', email: 'Admin@Example.com' }, expect.stringContaining('already exists'));
-        expect(mongoose.disconnect).toHaveBeenCalled();
+        expect(disconnectDB).toHaveBeenCalled();
     });
 
     test('a failure is logged, sets a failing exit code and still disconnects', async () => {
@@ -76,6 +75,6 @@ describe('admin.seeder', () => {
 
         expect(logger.error).toHaveBeenCalledWith({ err: expect.objectContaining({ message: 'boom' }) }, 'Seeding failed');
         expect(process.exitCode).toBe(1);
-        expect(mongoose.disconnect).toHaveBeenCalled();
+        expect(disconnectDB).toHaveBeenCalled();
     });
 });

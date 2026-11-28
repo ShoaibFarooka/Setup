@@ -57,15 +57,17 @@ npm run dev    # starts the server with auto-reload on http://127.0.0.1:5000
 
 Check it is running: `GET http://127.0.0.1:5000/api/health`.
 
+Four packages run a script at `npm install`, approved by name in `package.json` (`allowScripts`, npm 11): `bcrypt` (its native module), `mongodb-memory-server` (the test database), `puppeteer` (its Chrome, for PDFs) and `@parcel/watcher` (Jest's file watcher). npm warns about any other package that wants to run one; approve it only after checking why it needs to (`npm approve-scripts <name> --no-allow-scripts-pin`), or deny it (`npm deny-scripts <name>`).
+
 The server starts even when the database is not reachable yet: it keeps retrying in the background and answers `503` meanwhile.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start with auto-reload (nodemon) |
+| `npm run dev` | Start with auto-reload (nodemon; changes in `tests/` do not restart it) |
 | `npm start` | Start (production) |
-| `npm run seed` | Create the admin account from the `ADMIN_*` variables |
+| `npm run seed` | Create the admin account from the `ADMIN_*` variables (closes its own connection quietly when done) |
 | `npm run e2e:server` | The API for the client's end-to-end tests: in-memory database, test accounts, port 5100 (the client's `npm run e2e` starts it) |
 | `npm test` | Run all tests |
 | `npm run test:watch` | Re-run affected tests on every save |
