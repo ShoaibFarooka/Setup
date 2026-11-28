@@ -370,7 +370,11 @@ Protect routes with `authenticateRequest`, and restrict by role with `verifyRole
 | `POST` | `/api/auth/logout-all` | access token | Ends the sessions of every device |
 | `POST` | `/api/auth/forgot-password` | | Body: `{ email }`. Emails a reset link when the account exists; the answer is the same either way. `500` when email is not configured |
 | `POST` | `/api/auth/reset-password` | | Body: `{ token, password }` (token from the link). Sets the new password and ends every session; `400` when the link is invalid, expired or used |
-| `GET` | `/api/users` | access token, **admin** | Paginated list of users: `?page`, `limit` (max 100), `sort` (`name`, `-name`, `createdAt`, `-createdAt`), `search` (name, username or email) |
+| `GET` | `/api/users` | access token, **admin** | Paginated list of users: `?page`, `limit` (max 100), `sort` (`name`, `-name`, `createdAt`, `-createdAt`), `search` (name, username or email), `role`, `status` (`active` / `inactive`) |
+| `POST` | `/api/users` | access token, **admin** | Body: `{ name, username, email, password, role }`. Creates an account (`201`); `409` for a taken email or username; only roles the admin manages (`MANAGES`) |
+| `PATCH` | `/api/users/:id` | access token, **admin** | Any of `{ name, username, email, password, role }`; a new password ends the account's sessions; never your own role (`400`) |
+| `PATCH` | `/api/users/:id/status` | access token, **admin** | `{ active: true | false }`; deactivating ends the account's sessions; never your own (`400`) |
+| `DELETE` | `/api/users/:id` | access token, **admin** | Deletes the account and its sessions; `409` with `data.usage` when other records use it (`usage.service.js`); never yourself (`400`) |
 | `GET` | `/api/users/me` | access token | The logged-in user |
 | `PATCH` | `/api/users/me` | access token | Change your own `name` and / or `email` (other fields, such as `role`, are refused); `409` when the email belongs to another account |
 

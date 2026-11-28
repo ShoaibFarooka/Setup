@@ -23,9 +23,19 @@ const idParams = yup.object({
         .test('object-id', 'id is not a valid id', (value) => mongoose.isValidObjectId(value) && /^[a-f\d]{24}$/i.test(value)),
 });
 
+// PATCH /api/<records>/:id/status: activate or deactivate a record. JSON true / false only.
+const statusSchema = yup.object({
+    active: yup.boolean().strict().typeError('active must be true or false').required('active is required'),
+});
+
+// ?status=active|inactive on list endpoints of records that can be deactivated
+const statusFilter = yup.string().oneOf(['active', 'inactive'], 'status must be active or inactive');
+
 module.exports = {
     paginationQuery,
     idParams,
+    statusSchema,
+    statusFilter,
     DEFAULT_LIMIT,
     MAX_LIMIT,
 };

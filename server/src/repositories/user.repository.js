@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const User = require('../models/user.model');
 const { paginate, searchFilter } = require('../utils/pagination.util');
 
@@ -7,10 +8,15 @@ const createUser = (data) => User.create(data);
 const findUserById = (userId, projection = null, options = { lean: true }) =>
     User.findById(userId, projection, options);
 
-// One page of users; search matches name, username or email (case-insensitive "contains")
-const listUsers = ({ search, page, limit, sort }) => paginate(User, {
-    filter: searchFilter(search, ['name', 'username', 'email']),
-    projection: { name: 1, username: 1, email: 1, role: 1, createdAt: 1 },
+// One page of users; search matches name, username or email (case-insensitive "contains"); role and status filter.
+// Inactive means active: false (accounts saved before the field existed count as active).
+const listUsers = ({ search, role, status, page, limit, sort }) => paginate(User, {
+    filter: {
+        ...searchFilter(search, ['name', 'username', 'email']),
+        ...(role && { role }),
+        ...(status && { active: status === 'active' ? mongoose.trusted({ $ne: false }) : false }),
+    },
+    projection: { name: 1, username: 1, email: 1, role: 1, active: 1, createdAt: 1 },
     page,
     limit,
     sort,
@@ -36,8 +42,11 @@ const updateUserById = (userId, update, options = { returnDocument: 'after', run
     return projection ? query.select(projection) : query;
 };
 
+const deleteUserById = (userId) => User.findByIdAndDelete(userId);
+
 module.exports = {
     createUser,
+    deleteUserById,
     findUserById,
     listUsers,
     userExists,

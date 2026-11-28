@@ -328,7 +328,11 @@ const { items = [], pagination } = products.data ?? {};
 | `utils/listUtils.js` | `withoutEmpty(params)` for the service |
 | `components/ui/PaginationHandler` | below |
 
-**The working example** is the admin Users page (`/users`; `pages/users/Users/Users.jsx`, `hooks/useUsers.js`, `userService.list`, `tests/integration/users.test.jsx`, `e2e/users.spec.js`), with every state: `Skeleton` on the first load, the table dimmed while the next page loads, an empty message naming the search, an `Alert` with **Try again** on errors. A project usually removes it early (root README, "Starting a new project", step 5); the recipe above and the hooks' own tests (`tests/unit/hooks/listHooks.test.jsx`) do not depend on it.
+**Shared layouts:** `styles/listPage.module.css` (heading with its main action, a toolbar of search, filters and sort, the table in a card with the pagination) and `styles/recordForm.module.css` (a dialog's form in two columns, one on phones).
+
+**Records admins manage** (root `CLAUDE.md`, "Records admins manage"): each row's "⋮" menu is `components/RowActions` (only the actions this user may take: `canManage` from `constants/appConstants.js` for accounts), and deleting goes through `confirmDelete({ title, inUseTitle, onDelete, onDeactivate })` (`utils/confirmDelete.js`): it asks first and, when the server answers `409` (the record is in use), offers to deactivate it instead. The delete mutation sets `meta: { silentError: true }`, since `confirmDelete` shows the outcome.
+
+**The working example** is the admin Users page (`/users`; `pages/users/Users/Users.jsx` with `components/UserForm`, `hooks/useUsers.js`, `useSaveUser`, `useUserStatus`, `useDeleteUser`, `userService`, `tests/integration/users.test.jsx` and `usersManage.test.jsx`, `e2e/users.spec.js`): list, filters by role and status, create, edit, activate / deactivate and delete, with every state: `Skeleton` on the first load, the table dimmed while the next page loads, an empty message naming the search, an `Alert` with **Try again** on errors. A project usually removes it early (root README, "Starting a new project", step 5); the recipe above and the hooks' own tests (`tests/unit/hooks/listHooks.test.jsx`) do not depend on it.
 
 `components/ui/PaginationHandler` shows "Showing 20 / 28 (Page 1 of 2)" with previous / page numbers / next buttons. It only displays pages and reports clicks.
 

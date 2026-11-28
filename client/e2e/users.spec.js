@@ -1,20 +1,21 @@
-import { accounts, expect, pageReady, test } from './fixtures';
+import { API, accounts, expect, pageReady, test } from './fixtures';
 
 // The admin users list against the real API: pagination, search and the address keeping both.
-// The E2E server has the 4 test accounts plus 24 sample users: 28 users, 2 pages of 20.
+// The E2E server has the test accounts plus 23 sample users ("Sample User 01" ...). Lists and totals are checked on
+// the samples only (?search=sample): the flow tests below create and delete accounts while other tests run.
 test.describe('users list (admins)', () => {
     test.beforeEach(async ({ page, loginAs }) => {
         await loginAs(accounts.admin);
-        await page.goto('/users');
+        await page.goto('/users?search=sample');
         await pageReady(page, 'Users');
     });
 
     test('shows the first page with the totals, and the next page continues it', async ({ page }) => {
-        await expect(page.getByText('Showing 20 / 28 (Page 1 of 2)')).toBeVisible();
+        await expect(page.getByText('Showing 20 / 23 (Page 1 of 2)')).toBeVisible();
 
         await page.getByRole('button', { name: 'Next page' }).click();
 
-        await expect(page.getByText('Showing 8 / 28 (Page 2 of 2)')).toBeVisible();
+        await expect(page.getByText('Showing 3 / 23 (Page 2 of 2)')).toBeVisible();
         await expect(page).toHaveURL(/[?&]page=2/);
     });
 
@@ -34,6 +35,54 @@ test.describe('users list (admins)', () => {
         await page.getByRole('searchbox', { name: 'Search users' }).fill('nobody-by-this-name');
 
         await expect(page.getByText('No users match "nobody-by-this-name"')).toBeVisible();
+    });
+});
+
+// Managing an account end to end, on an account of its own (created and deleted here, never a shared one). Desktop
+// only: the phone project would create a second one at the same time. Each step is checked by what stays on screen
+// and by the real API (login refused while deactivated).
+test.describe('managing an account (admins)', () => {
+    test.skip(({ isMobile }) => isMobile, 'runs on desktop only');
+
+    test('create, deactivate (its login is refused), activate and delete', async ({ page, loginAs, request }) => {
+        const id = Date.now().toString(36);
+        const account = { name: `Flow Person ${id}`, username: `flow-${id}`, email: `flow-${id}@example.com`, password: 'Flow-Pass-123' };
+        const login = () => request.post(`${API}/api/auth/login`, { data: { identifier: account.username, password: account.password } });
+        await loginAs(accounts.admin);
+        await page.goto(`/users?search=${account.username}`);
+        await pageReady(page, 'Users');
+        await expect(page.getByText(`No users match "${account.username}"`)).toBeVisible();
+
+        await page.getByRole('button', { name: 'New user' }).click();
+        const form = page.getByRole('dialog', { name: 'New user' });
+        await form.getByRole('textbox', { name: 'Name', exact: true }).fill(account.name);
+        await form.getByRole('textbox', { name: 'Username', exact: true }).fill(account.username);
+        await form.getByRole('textbox', { name: 'Email', exact: true }).fill(account.email);
+        await form.getByRole('textbox', { name: 'Password', exact: true }).fill(account.password);
+        await form.getByRole('button', { name: 'Save' }).click();
+        await expect(form).toBeHidden();
+        const row = page.getByRole('row').filter({ hasText: account.name });
+        await expect(row.getByText('Active', { exact: true })).toBeVisible();
+        expect((await login()).status()).toBe(200);
+
+        await row.getByRole('button', { name: `Actions for ${account.name}` }).click();
+        await page.getByRole('menuitem', { name: 'Deactivate' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Deactivate' }).click();
+        await expect(row.getByText('Inactive', { exact: true })).toBeVisible();
+        const refused = await login();
+        expect(refused.status()).toBe(403);
+        expect((await refused.json()).message).toBe('This account has been deactivated');
+
+        await row.getByRole('button', { name: `Actions for ${account.name}` }).click();
+        await page.getByRole('menuitem', { name: 'Activate' }).click();
+        await expect(row.getByText('Active', { exact: true })).toBeVisible();
+        expect((await login()).status()).toBe(200);
+
+        await row.getByRole('button', { name: `Actions for ${account.name}` }).click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+        await expect(page.getByText(`No users match "${account.username}"`)).toBeVisible();
+        expect((await login()).status()).toBe(401);
     });
 });
 

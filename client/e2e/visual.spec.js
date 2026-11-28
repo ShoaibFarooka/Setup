@@ -13,7 +13,8 @@ const PAGES = [
     { name: '404', path: '/this-page-does-not-exist', heading: 'Page not found', loggedIn: false },
     { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
-    { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)' },
+    // The sample users only: flow tests add and remove accounts meanwhile
+    { name: 'users', path: '/users?search=sample', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 23 (Page 1 of 2)' },
     // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
     { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
 ];
@@ -76,6 +77,22 @@ for (const theme of THEMES) {
         await expect(dialog).toBeVisible();
 
         await expect(page).toHaveScreenshot(`profile-edit-dialog-${theme}.png`, BEHIND_BACKDROP);
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+    });
+
+    test(`the new user dialog looks as approved (${theme})`, async ({ page, loginAs }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await loginAs(accounts.admin);
+        await page.goto('/users?search=sample');
+        await pageReady(page, 'Users');
+        // The list behind the dialog has loaded, so the page under it is the same in every run
+        await expect(page.getByText('Showing 20 / 23 (Page 1 of 2)')).toBeVisible();
+
+        await page.getByRole('button', { name: 'New user' }).click();
+        const dialog = page.getByRole('dialog', { name: 'New user' });
+        await expect(dialog).toBeVisible();
+
+        await expect(page).toHaveScreenshot(`users-new-dialog-${theme}.png`, { ...varying(page), ...BEHIND_BACKDROP });
         await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
 

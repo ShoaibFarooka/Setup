@@ -23,10 +23,16 @@ const authenticateRequest = (req, res, next) => {
 const verifyRole = (requiredRoles) => {
     return async (req, res, next) => {
         try {
-            const user = await userRepository.findUserById(req.user?.id, { role: 1 });
+            const user = await userRepository.findUserById(req.user?.id, { role: 1, active: 1 });
 
             if (!user) {
                 throwError('User not found', 404);
+            }
+
+            // Deactivated since the token was issued: 401, so the client tries to refresh, which fails too and ends
+            // the session (deactivating also deleted the account's sessions)
+            if (user.active === false) {
+                throwError('This account has been deactivated', 401);
             }
 
             if (!requiredRoles.includes(user.role)) {
