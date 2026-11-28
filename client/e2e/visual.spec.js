@@ -158,6 +158,25 @@ test('the phone menu drawer in Arabic looks as approved (opens from the right)',
     await expect(page).toHaveScreenshot('menu-open-ar-light.png', BEHIND_BACKDROP);
 });
 
+// A form dialog right to left: field order, the password's eye, the required marks and the buttons
+test('the new user dialog in Arabic looks as approved', async ({ page, loginAs }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await useLanguage(page, 'ar');
+    await loginAs(accounts.admin);
+    await page.goto('/users?search=sample');
+    await pageReady(page, 'المستخدمون');
+    await expect(page.getByText('عرض ٢٠ من ٢٣ (الصفحة ١ من ٢)')).toBeVisible();
+
+    await page.getByRole('button', { name: 'مستخدم جديد' }).click();
+    const dialog = page.getByRole('dialog', { name: 'مستخدم جديد' });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+    await expect(page).toHaveScreenshot('users-new-dialog-ar-light.png', { ...varying(page), ...BEHIND_BACKDROP });
+    await dialog.getByRole('button', { name: 'إلغاء' }).click();
+});
+
 test('the sidebar with many pages looks as approved', async ({ page, loginAs, openMenu }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await loginAs();

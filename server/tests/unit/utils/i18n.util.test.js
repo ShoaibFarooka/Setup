@@ -25,6 +25,11 @@ describe('locales (src/locales/*.json)', () => {
 
         expect(empty).toEqual([]);
     });
+
+    // ar-u-nu-arab writes the numbers it fills in as ٠-٩; a typed 0-9 would mix both in one sentence
+    test('Arabic texts write digits as Arabic-Indic (٠-٩), like the numbers filled into them', () => {
+        expect(flatten(ar).filter(([, text]) => /[0-9]/.test(text)).map(([key]) => key)).toEqual([]);
+    });
 });
 
 describe('i18n.util pickLanguage (Accept-Language)', () => {
