@@ -29,9 +29,10 @@ test('switching to Arabic on the login page: texts, direction, server messages, 
 test('logged in, in Arabic: the sidebar is on the right, and switching back to English works', async ({ page, loginAs, openMenu, isMobile }) => {
     await useLanguage(page, 'ar');
     await loginAs(accounts.admin);
-    await page.goto('/users');
+    // The sample users only: flow tests add and remove accounts meanwhile
+    await page.goto('/users?search=sample');
     await pageReady(page, 'المستخدمون');
-    await expect(page.getByText('عرض ٢٠ من ٢٨ (الصفحة ١ من ٢)')).toBeVisible();
+    await expect(page.getByText('عرض ٢٠ من ٢٣ (الصفحة ١ من ٢)')).toBeVisible();
 
     if (!isMobile) {
         // Right to left: the sidebar is on the right side of the page, the content on its left

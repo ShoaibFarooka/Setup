@@ -24,3 +24,16 @@ export const changeSystemTheme = (theme) => {
 };
 
 export const systemThemeListenerCount = () => listeners.length;
+
+// A wide screen: every (min-width: ...) query matches, so table columns that show only from a breakpoint up
+// (Ant Design's `responsive`) are there; jsdom alone matches no media query
+export const fakeWideScreen = () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+        matches: /min-width/.test(query),
+        media: query,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    }));
+};

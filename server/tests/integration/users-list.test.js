@@ -35,7 +35,7 @@ describe('GET /api/users (admins only, paginated)', () => {
         const res = await list('?limit=1');
         const [user] = res.body.data.items;
 
-        expect(Object.keys(user).sort()).toEqual(['createdAt', 'email', 'id', 'name', 'role', 'username']);
+        expect(Object.keys(user).sort()).toEqual(['active', 'createdAt', 'email', 'id', 'name', 'role', 'username']);
         expect(user.id).toMatch(/^[a-f\d]{24}$/);
     });
 

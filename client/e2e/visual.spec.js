@@ -13,7 +13,8 @@ const PAGES = [
     { name: '404', path: '/this-page-does-not-exist', heading: 'Page not found', loggedIn: false },
     { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
-    { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)' },
+    // The sample users only: flow tests add and remove accounts meanwhile
+    { name: 'users', path: '/users?search=sample', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 23 (Page 1 of 2)' },
     // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
     { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
 ];
@@ -79,6 +80,25 @@ for (const theme of THEMES) {
         await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
 
+    test(`the new user dialog looks as approved (${theme})`, async ({ page, loginAs }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await loginAs(accounts.admin);
+        await page.goto('/users?search=sample');
+        await pageReady(page, 'Users');
+        // The list behind the dialog has loaded, so the page under it is the same in every run
+        await expect(page.getByText('Showing 20 / 23 (Page 1 of 2)')).toBeVisible();
+
+        await page.getByRole('button', { name: 'New user' }).click();
+        const dialog = page.getByRole('dialog', { name: 'New user' });
+        await expect(dialog).toBeVisible();
+        // Moving focus into the dialog sometimes scrolls the long list behind it on a busy run: always from the top
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+        await expect(page).toHaveScreenshot(`users-new-dialog-${theme}.png`, { ...varying(page), ...BEHIND_BACKDROP });
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+    });
+
     test(`the phone menu drawer looks as approved (${theme})`, async ({ page, loginAs, isMobile }) => {
         test.skip(!isMobile, 'phones only');
         await page.emulateMedia({ colorScheme: theme });
@@ -99,7 +119,8 @@ const ARABIC_PAGES = [
     { name: 'reset-password', path: `/reset-password?token=${'a'.repeat(64)}`, heading: 'تعيين كلمة مرور جديدة', loggedIn: false },
     { name: 'dashboard', path: '/dashboard', heading: 'لوحة التحكم', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'الملف الشخصي', loggedIn: true },
-    { name: 'users', path: '/users', heading: 'المستخدمون', loggedIn: true, account: 'admin', waitFor: 'عرض ٢٠ من ٢٨ (الصفحة ١ من ٢)' },
+    // The sample users only: flow tests add and remove accounts meanwhile
+    { name: 'users', path: '/users?search=sample', heading: 'المستخدمون', loggedIn: true, account: 'admin', waitFor: 'عرض ٢٠ من ٢٣ (الصفحة ١ من ٢)' },
     // The ui components right to left (the page's own texts stay English test content)
     { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
 ];

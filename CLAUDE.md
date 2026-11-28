@@ -99,6 +99,14 @@ Every endpoint that returns a list is paginated; none returns all documents at o
 - A change to the contract or to a flow updates the E2E tests too (`client/e2e/`), and, when a flow needs data, `server/scripts/e2e-server.js` / `e2e-accounts.json` in the same change.
 - Which E2E tests a change needs: "Testing levels" above. For a change people can see, the new or changed screenshots are always looked at (see `client/CLAUDE.md`).
 
+## Records admins manage (pattern)
+
+Records that other records refer to are never deleted while in use: a delete would leave references pointing nowhere.
+
+- **Deactivate instead:** such a record has `active` (missing = active), a list filter `?status=active|inactive` (`statusFilter`) and `PATCH /api/<records>/:id/status` with `statusSchema` (`{ active: true | false }`, both in `server/src/validations/common.validation.js`).
+- **Delete only when unused:** `DELETE` counts what refers to the record (`server/src/services/usage.service.js`, one `COUNTERS` entry per kind of reference, added in the same change as the reference) and answers `409` with `data: { usage: { <what>: <count> } }` when it is in use.
+- **Client:** `confirmDelete` (`client/src/utils/confirmDelete.js`) asks first and, on `409`, offers to deactivate instead; `RowActions` (`client/src/components/RowActions/`) is the row's "⋮" menu. The example is the admin Users page.
+
 ## Response contract
 
 Every server response, success or failure, has the same shape (`server/src/utils/response.util.js`):
@@ -126,7 +134,9 @@ Every server response, success or failure, has the same shape (`server/src/utils
 - `POST /api/auth/forgot-password` `{ email }` → always the same `200` answer (never reveals whether the account exists); emails a link to `<CLIENT_URL>/reset-password?token=<64 hex>`, valid 30 minutes and once. `500` when email is not configured.
 - `POST /api/auth/reset-password` `{ token, password }` → `200`, ends every session of the account and clears the cookie; `400` with "This reset link is invalid or has expired" for an unknown, used or expired token. New passwords: 8–72 characters with a letter and a number (server `passwordRule`, client `resetPasswordSchema`).
 - `GET /api/users/me` (access token) → `data: { user: { name, username, email, role } }`.
-- `GET /api/users` (access token, **admin only**) → a paginated list of users (see "Lists and pagination"); `search` matches name, username or email; `sort` is one of `name`, `-name`, `createdAt`, `-createdAt` (default `-createdAt`). Each item: `{ id, name, username, email, role, createdAt }`.
+- `GET /api/users` (access token, **admin only**) → a paginated list of users (see "Lists and pagination"); `search` matches name, username or email; `role` and `status` (`active` / `inactive`) filter; `sort` is one of `name`, `-name`, `createdAt`, `-createdAt` (default `-createdAt`). Each item: `{ id, name, username, email, role, active, createdAt }`.
+- Admins manage accounts (**admin only**; which roles an admin manages: `MANAGES` in `server/src/services/user.service.js`, mirrored in `client/src/constants/appConstants.js`): `POST /api/users` `{ name, username, email, password, role }` → `201`, `data: { user }` (the list item's shape); `PATCH /api/users/:id` `{ name?, username?, email?, password?, role? }` → `data: { user }` (a new password ends the account's sessions); `PATCH /api/users/:id/status` `{ active: true | false }` → `data: { user }`; `DELETE /api/users/:id` → `200`, or `409` with `data: { usage: { <what>: <count> } }` when other records use the account ("Records admins manage"). Nobody changes their own role or status or deletes themselves (`400`). A taken email or username is `409`.
+- A deactivated account: login `403` ("This account has been deactivated", only after the right password), its sessions end, a refresh is `401`, and role-checked routes refuse its access token with `401` (routes that only check the token accept it until it expires, a few minutes). Accounts without the field count as active.
 - `PATCH /api/users/me` (access token) `{ name?, email? }` → `data: { user }` (same shape); other fields are refused (`400`, `errors.unknownFields`), an email of another account is `409`.
 - Access token: `Authorization: Bearer <token>`, short-lived; kept in memory by the client, refreshed on 401 and on page load.
 - Roles: `admin`, `user` (`server/src/models/user.model.js`). The client lists them in `ROLES` (`client/src/constants/appConstants.js`), sets each page's `roles` in `client/src/router/RouteConfig.jsx` and each role's sidebar in `client/src/constants/menuItems.jsx`, and shows its name from `roles.<role>` in `client/src/locales/en.json` and `ar.json`; a new role needs the server and all four.

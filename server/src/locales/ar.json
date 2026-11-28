@@ -19,7 +19,8 @@
         "insufficientRole": "ليست لديك الصلاحية الكافية",
         "resetLinkSent": "إذا كان هناك حساب مرتبط بهذا البريد الإلكتروني، فقد أرسلنا إليه رابطًا لإعادة تعيين كلمة المرور",
         "passwordChanged": "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة",
-        "resetLinkInvalid": "رابط إعادة التعيين هذا غير صالح أو منتهي الصلاحية"
+        "resetLinkInvalid": "رابط إعادة التعيين هذا غير صالح أو منتهي الصلاحية",
+        "accountDeactivated": "تم إيقاف هذا الحساب"
     },
     "users": {
         "fetched": "تم جلب بيانات المستخدم بنجاح",
@@ -27,7 +28,18 @@
         "profileUpdated": "تم تحديث الملف الشخصي بنجاح",
         "notFound": "المستخدم غير موجود!",
         "emailTaken": "هذا البريد الإلكتروني مسجّل لمستخدم آخر!",
-        "usernameTaken": "اسم المستخدم هذا مسجّل لمستخدم آخر!"
+        "usernameTaken": "اسم المستخدم هذا مسجّل لمستخدم آخر!",
+        "created": "تم إنشاء المستخدم بنجاح",
+        "updated": "تم تحديث المستخدم بنجاح",
+        "activated": "تم تفعيل المستخدم",
+        "deactivated": "تم إيقاف المستخدم",
+        "deleted": "تم حذف المستخدم بنجاح",
+        "roleNotAllowed": "لا يمكنك منح هذا الدور",
+        "cannotChangeOwnRole": "لا يمكنك تغيير دورك",
+        "notAllowed": "لا يمكنك تغيير هذا الحساب",
+        "cannotChangeOwnStatus": "لا يمكنك إيقاف حسابك",
+        "cannotDeleteSelf": "لا يمكنك حذف حسابك",
+        "inUse": "هذا الحساب مستخدم في {count} من السجلات، لذا لا يمكن حذفه"
     },
     "email": {
         "notConfigured": "البريد الإلكتروني غير مُعدّ!",
@@ -76,7 +88,8 @@
         "uploadInvalid": "تعذّرت قراءة الملف المرفوع: أرسل ملفًا واحدًا في الحقل المطلوب",
         "fileTypeNotAllowed": "نوع الملف غير مسموح به",
         "fileTypeNotAllowedList": "نوع الملف غير مسموح به (المسموح: {types})",
-        "fileValidationFailed": "فشل التحقق من الملف"
+        "fileValidationFailed": "فشل التحقق من الملف",
+        "fileContentInvalid": "محتوى الملف لا يطابق نوعه"
     },
     "validation": {
         "identifierRequired": "البريد الإلكتروني أو اسم المستخدم مطلوب",
@@ -103,6 +116,17 @@
         "sortOneOf": "يجب أن يكون الترتيب أحد القيم: {values}",
         "searchMax": "يجب ألا يزيد نص البحث عن {max} حرفًا",
         "idRequired": "المعرّف مطلوب",
-        "idInvalid": "المعرّف غير صالح"
+        "idInvalid": "المعرّف غير صالح",
+        "nameRequired": "الاسم مطلوب",
+        "usernameRequired": "اسم المستخدم مطلوب",
+        "usernameInvalid": "يجب أن يتكون اسم المستخدم من 3 إلى 30 حرفًا أو رقمًا أو نقطة أو شرطة سفلية أو شرطة",
+        "roleRequired": "الدور مطلوب",
+        "roleOneOf": "يجب أن يكون الدور أحد: {values}",
+        "activeInvalid": "يجب أن تكون قيمة active صحيحًا أو خطأ",
+        "activeRequired": "قيمة active مطلوبة",
+        "statusInvalid": "يجب أن تكون الحالة active أو inactive",
+        "countryInvalid": "اختر دولة من القائمة",
+        "requestKeyRequired": "مفتاح الطلب مطلوب",
+        "requestKeyInvalid": "يجب أن يكون مفتاح الطلب UUID"
     }
 }

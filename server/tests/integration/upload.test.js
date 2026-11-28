@@ -45,6 +45,29 @@ describe('uploadFile + validateFile', () => {
         expect(res.body).toEqual({ success: false, message: arabic.errors.uploadInvalid });
     });
 
+    // The declared type is only a claim: a renamed file of another kind is refused
+    test('a file whose content is not what its type says -> 400', async () => {
+        const res = await request(makeApp()).post('/upload')
+            .attach('file', Buffer.from('<html><script>alert(1)</script></html>'), { filename: 'photo.png', contentType: 'image/png' });
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ success: false, message: 'File content does not match its type' });
+    });
+
+    // PDFs are checked too (validateFile allows images only, so a PDF route uses uploadFile alone)
+    test('a PDF passes the content check only when it really is one', async () => {
+        const app = express();
+        app.post('/upload', uploadFile('file', { types: ['application/pdf'] }), (req, res) => res.json({ type: req.file.mimetype }));
+        app.use(errorHandler);
+
+        const real = await request(app).post('/upload').attach('file', Buffer.from('%PDF-1.7 test', 'latin1'), { filename: 'report.pdf', contentType: 'application/pdf' });
+        const fake = await request(app).post('/upload').attach('file', Buffer.from('MZ executable'), { filename: 'report.pdf', contentType: 'application/pdf' });
+
+        expect(real.status).toBe(200);
+        expect(real.body).toEqual({ type: 'application/pdf' });
+        expect(fake.status).toBe(400);
+    });
+
     test('a file over the size limit -> 400', async () => {
         const big = Buffer.alloc(1.5 * 1024 * 1024);
         const res = await request(makeApp({ maxSizeMb: 1 })).post('/upload').attach('file', big, { filename: 'big.png', contentType: 'image/png' });

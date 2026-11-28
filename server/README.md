@@ -100,6 +100,7 @@ All variables are read and validated in **one place**: `src/configs/app.config.j
 | `EMAIL_SECURE` | | `false` | `true` for port 465 |
 | `SENDER_EMAIL` / `SENDER_EMAIL_PASSWORD` | if email enabled | | SMTP login, also the "from" address |
 | `CLIENT_URL` | in production if email enabled | `http://localhost:5200` outside production | Where the browser app runs (an origin, no trailing slash); links in emails point there (password reset) |
+| `UPLOADS_DIR` | | `server/uploads` | Where uploaded files are kept (served at `/uploads`, see "File uploads"). In production a folder that survives deploys, backed up with the database |
 
 To add a variable: add it to the schema in `app.config.js`, expose it on the `config` object, and document it in `.env.example` and here.
 
@@ -199,6 +200,7 @@ router.get('/', validateQuery(schemas.listSchema), controller.list);            
 - After validation, `req.body` / `req.params` / `req.query` hold the **validated values** (trimmed, converted: `?page=2` becomes the number `2`).
 - A MongoDB id in the URL: `validateParams(idParams)` (`src/validations/common.validation.js`), so a malformed id gets a clear `400` before reaching the database.
 - Uploads: see "File uploads" below.
+- A country: `countryCode` (`common.validation.js`, ISO 3166-1 alpha-2, stored upper case; the list is `src/utils/countries.util.js`, the same as the client's). `countryName(code, language)` names it in any language (`Intl.DisplayNames`), for emails and PDFs.
 
 ### Lists and pagination
 
@@ -254,8 +256,21 @@ router.post(
 ```
 
 - Too large or the wrong type: `400` with a clear message; the size limit stops reading early, so large uploads cost nothing. Any other upload problem Multer finds (a file in another field, several files) is `400` with `errors.uploadInvalid`; every one of these messages is in the request's language (Multer's own are English only).
-- Allow only the types you need, and never trust `originalname` as a file path: generate your own names.
-- Serving uploaded files is not set up (a decision per project: usually a bucket with signed URLs or a CDN).
+- **Content check:** the declared type is only the browser's claim. A PNG, JPEG, WebP, GIF or PDF must really be one (its first bytes, `src/utils/file-type.util.js`): a renamed file of another kind is refused with `400`. Other types have no check; a route that accepts them must not trust their content.
+- Allow only the types you need, and never trust `originalname` as a file path.
+
+**Keeping and serving files** (`src/utils/file-storage.util.js`): one storage per kind of file, a folder in `UPLOADS_DIR` (`server/uploads` by default, git-ignored; in production a folder that survives deploys, backed up with the database).
+
+```js
+const avatars = createFileStorage('avatars');
+const name = await avatars.save(req.file);   // a random name (never originalname), never replacing a file: store it
+avatars.url(name);                           // '/uploads/avatars/<name>': the client shows serverFileUrl(url)
+await avatars.remove(oldName);               // when nothing shows it any more (only names it made)
+await avatars.dataUri(name);                 // for a PDF; null when the file is gone
+```
+
+- `app.js` serves `UPLOADS_DIR` at `/uploads`: public under names nobody can guess, cached a year (a name never gets another file), no folder listings or hidden files, and `Cross-Origin-Resource-Policy: same-site`, so the client (another origin on the same site) can show them. Files that must stay private (a person's documents) need a protected route that checks access and sends the file instead.
+- A project that keeps files in a bucket (S3) instead keeps the same pieces: the content check, random names, and a URL per file.
 - Tests: `tests/integration/upload.test.js` shows how to test an upload route with supertest's `.attach()`.
 
 ### Emails and PDFs
@@ -344,6 +359,24 @@ Inside a request (middleware, controllers), use `req.log` instead: same methods,
 
 **Exception:** `app.config.js` reports invalid environment variables with `console.error`, because the logger itself depends on that config.
 
+### Creating once, numbers, and the audit log
+
+**Create once, however often it is sent** (orders, payments, bookings): the client makes a request key once per form (`newRequestKey()`, client `utils/requestKey.js`) and sends it with the create. The route validates it (`requestKey` in `common.validation.js`), the model stores it with a unique index (`requestKey: { type: String, unique: true, sparse: true }`), and the service creates through `createOnce({ find, create })` (`src/utils/create-once.util.js`): the same key again returns the record made the first time (`created: false`, answer `200` instead of `201`), also when two arrive at the same moment (the duplicate key error is caught). Tested in `tests/integration/create-once.test.js`.
+
+**Numbers people read** (`INV-2026-000123`): `counterRepository.nextNumber('invoice-2026')` (`src/repositories/counter.repository.js`) gives 1, 2, 3, ... in one atomic update, so two requests never get the same number (counting the records and adding one would). A key per year gives a sequence per year. A number taken by a request that fails afterwards stays unused: sequences may have gaps.
+
+**The audit log** (who did what and when): `audit(action, options)` (`src/middlewares/audit.middleware.js`) records a request in `auditlogs` once it has been answered, so routes and controllers stay as they are:
+
+```js
+const logged = recordAudit('orders', 'order', 'order', 'number');   // create / update / status / remove for a record admins manage
+router.delete('/:id', ...adminOnly, validateParams(idParams), logged.remove, orderController.remove);
+```
+
+- Only successes are recorded, unless `failures` names an action for a failed status (failed logins: `auth.loginFailed`, with the identifier tried, never the password).
+- The record is named as it was before the request (`LABELS` in `src/services/audit.service.js`: add one per kind), so a deleted record keeps its name in the log; the account as it was named then.
+- Writing never fails the request: an error goes to the server log (`Audit entry not saved`). The log is append-only (the app never changes or deletes entries).
+- Recorded today: logins and failed logins (`auth.routes.js`), and admins' changes to accounts (`user.routes.js`). `auditLogRepository.list({ action, actor, target, search, page, limit })` reads it (paginated, newest first) for a project's own audit page or endpoint. Not every project needs it: removing it means the model, repository, service, middleware, their uses in the two route files and `tests/integration/audit.test.js`.
+
 ## Adding a new feature
 
 Example: `products`.
@@ -380,11 +413,15 @@ Protect routes with `authenticateRequest`, and restrict by role with `verifyRole
 | `POST` | `/api/auth/logout-all` | access token | Ends the sessions of every device |
 | `POST` | `/api/auth/forgot-password` | | Body: `{ email }`. Emails a reset link when the account exists; the answer is the same either way. `500` when email is not configured |
 | `POST` | `/api/auth/reset-password` | | Body: `{ token, password }` (token from the link). Sets the new password and ends every session; `400` when the link is invalid, expired or used |
-| `GET` | `/api/users` | access token, **admin** | Paginated list of users: `?page`, `limit` (max 100), `sort` (`name`, `-name`, `createdAt`, `-createdAt`), `search` (name, username or email) |
+| `GET` | `/api/users` | access token, **admin** | Paginated list of users: `?page`, `limit` (max 100), `sort` (`name`, `-name`, `createdAt`, `-createdAt`), `search` (name, username or email), `role`, `status` (`active` / `inactive`) |
+| `POST` | `/api/users` | access token, **admin** | Body: `{ name, username, email, password, role }`. Creates an account (`201`); `409` for a taken email or username; only roles the admin manages (`MANAGES`) |
+| `PATCH` | `/api/users/:id` | access token, **admin** | Any of `{ name, username, email, password, role }`; a new password ends the account's sessions; never your own role (`400`) |
+| `PATCH` | `/api/users/:id/status` | access token, **admin** | `{ active: true | false }`; deactivating ends the account's sessions; never your own (`400`) |
+| `DELETE` | `/api/users/:id` | access token, **admin** | Deletes the account and its sessions; `409` with `data.usage` when other records use it (`usage.service.js`); never yourself (`400`) |
 | `GET` | `/api/users/me` | access token | The logged-in user |
 | `PATCH` | `/api/users/me` | access token | Change your own `name` and / or `email` (other fields, such as `role`, are refused); `409` when the email belongs to another account |
 
-Rate limits: 1000 requests per 15 minutes per IP on `/api`; 10 **failed** logins per 15 minutes per IP on `/api/auth/login`; 5 "forgot password" requests per 15 minutes per IP **and email address** (nobody can flood one inbox, and people behind one office IP can each ask for their own link); 10 **failed** password resets per 15 minutes per IP.
+Rate limits: 1000 requests per 15 minutes per IP on `/api`; 10 **failed** logins per 15 minutes per IP on `/api/auth/login`; 5 "forgot password" requests per 15 minutes per IP **and email address** (nobody can flood one inbox, and people behind one office IP can each ask for their own link); 10 **failed** password resets per 15 minutes per IP. Routes that work without a login (a shared link, a QR code's page) add `publicLimiter` (`src/middlewares/rate-limit.middleware.js`): 30 requests per 15 minutes per IP (`config.rateLimit.public`), one limiter per public area, raised in the E2E server like the general one.
 
 ## Authentication
 

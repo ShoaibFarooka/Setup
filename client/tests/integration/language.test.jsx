@@ -3,6 +3,10 @@ import { http } from 'msw';
 import { renderApp, loggedIn } from '../helpers/renderApp';
 import { server } from '../mocks/server';
 import { API, failure } from '../mocks/responses';
+import { fakeWideScreen } from '../helpers/matchMedia';
+
+// fakeWideScreen replaces window.matchMedia for one test
+afterEach(() => vi.restoreAllMocks());
 
 // Opens the language menu (the globe button) and picks a language by its own name
 const chooseLanguage = async (user, name) => {
@@ -70,6 +74,8 @@ describe('language', () => {
     test('a saved Arabic choice opens the app in Arabic: sidebar, page, role, dates and numbers (Arabic-Indic digits)', async () => {
         localStorage.setItem('language', 'ar');
         loggedIn();
+        // Wide, so the date column is there (it shows from 576px up)
+        fakeWideScreen();
         renderApp({ route: '/users' });
 
         expect(await screen.findByRole('heading', { level: 1, name: 'المستخدمون' })).toBeInTheDocument();

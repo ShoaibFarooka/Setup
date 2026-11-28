@@ -61,6 +61,9 @@ const envSchema = yup.object({
             is: (enabled, nodeEnv) => enabled && nodeEnv === 'production',
             then: (s) => s.required('is required when EMAIL_ENABLED=true in production'),
         }),
+    // Where uploaded files are kept (file-storage.util.js). Not set: server/uploads. In production, a folder that
+    // survives deploys (a volume) and is backed up with the database.
+    UPLOADS_DIR: string(),
 });
 
 let env;
@@ -89,6 +92,8 @@ const config = {
     databaseUri: env.DB_URI,
     allowedOrigins: splitList(env.CORS_ORIGINS ?? (isProduction ? '' : DEFAULT_DEV_ORIGINS)),
     clientUrl: env.CLIENT_URL ?? (isProduction ? undefined : DEFAULT_DEV_ORIGINS),
+    // Uploaded files (file-storage.util.js), served at /uploads; never in git. Tests point it at a temporary folder.
+    uploadsDir: path.resolve(env.UPLOADS_DIR ?? path.join(__dirname, '../../uploads')),
     rateLimit: {
         windowMs: 15 * 60 * 1000,
         max: 1000,
@@ -106,6 +111,11 @@ const config = {
         resetPassword: {
             windowMs: 15 * 60 * 1000,
             max: 10,
+        },
+        // Routes that work without a login (a shared link, a QR code's page): stricter than the API's, per IP
+        public: {
+            windowMs: 15 * 60 * 1000,
+            max: 30,
         },
     },
     auth: {

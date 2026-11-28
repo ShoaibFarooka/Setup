@@ -12,8 +12,23 @@ export const DEFAULT_UI_TEXTS = {
     emptyTable: 'Nothing here yet',
     // SearchSelect: typed text that matches no choice
     noOptions: 'Nothing found',
-    // Numbers the components show (page buttons), in the language's digits
+    // ImageInput
+    chooseImage: 'Choose image',
+    changeImage: 'Change image',
+    removeImage: 'Remove image',
+    // Numbers and dates the components show (page buttons, figures, chart days), in the language's digits and words
     formatNumber: (number) => String(number),
+    formatDate: (value, options) => new Intl.DateTimeFormat(undefined, options).format(new Date(value)),
+    // StatTile: the change from the last period, in words
+    stat: {
+        up: (percent) => `Up ${percent}% from last month`,
+        down: (percent) => `Down ${percent}% from last month`,
+        same: 'Same as last month',
+        newOnes: 'New this month',
+        none: 'None yet',
+    },
+    // DailyChart
+    chart: { show: 'Show per day', today: 'Today', day: 'Day', table: 'Figures per day' },
     pagination: {
         label: 'Pagination',
         previous: 'Previous page',
@@ -23,11 +38,13 @@ export const DEFAULT_UI_TEXTS = {
     },
 };
 
-// Partial texts on top of the defaults (one level deep, for pagination)
+// Partial texts on top of the defaults (one level deep, for the groups)
 export const mergeUiTexts = (texts = {}) => ({
     ...DEFAULT_UI_TEXTS,
     ...texts,
     pagination: { ...DEFAULT_UI_TEXTS.pagination, ...texts.pagination },
+    stat: { ...DEFAULT_UI_TEXTS.stat, ...texts.stat },
+    chart: { ...DEFAULT_UI_TEXTS.chart, ...texts.chart },
 });
 
 export const UiTextsContext = createContext(DEFAULT_UI_TEXTS);

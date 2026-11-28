@@ -1,5 +1,6 @@
 const yup = require('yup');
 const mongoose = require('mongoose');
+const { COUNTRY_CODES } = require('../utils/countries.util');
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
@@ -24,9 +25,29 @@ const idParams = yup.object({
         .test('object-id', 'validation.idInvalid', (value) => mongoose.isValidObjectId(value) && /^[a-f\d]{24}$/i.test(value)),
 });
 
+// PATCH /api/<records>/:id/status: activate or deactivate a record. JSON true / false only.
+const statusSchema = yup.object({
+    active: yup.boolean().strict().typeError('validation.activeInvalid').required('validation.activeRequired'),
+});
+
+// ?status=active|inactive on list endpoints of records that can be deactivated
+const statusFilter = yup.string().oneOf(['active', 'inactive'], 'validation.statusInvalid');
+
+// A country (ISO 3166-1 alpha-2 code, utils/countries.util.js): stored as the code, upper case
+const countryCode = yup.string().trim().uppercase().oneOf(COUNTRY_CODES, 'validation.countryInvalid');
+
+// A form's request key: a UUID the client makes once per form (utils/requestKey.js), so a create sent twice (a double
+// click, a retry after a timeout) makes one record (utils/create-once.util.js)
+const requestKey = yup.string().required('validation.requestKeyRequired')
+    .matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'validation.requestKeyInvalid');
+
 module.exports = {
     paginationQuery,
+    requestKey,
+    countryCode,
     idParams,
+    statusSchema,
+    statusFilter,
     DEFAULT_LIMIT,
     MAX_LIMIT,
 };

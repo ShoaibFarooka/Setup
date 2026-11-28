@@ -19,7 +19,8 @@
         "insufficientRole": "Insufficient role",
         "resetLinkSent": "If an account exists for that email, we have sent a link to reset the password",
         "passwordChanged": "Your password has been changed. Log in with the new password",
-        "resetLinkInvalid": "This reset link is invalid or has expired"
+        "resetLinkInvalid": "This reset link is invalid or has expired",
+        "accountDeactivated": "This account has been deactivated"
     },
     "users": {
         "fetched": "User fetched successfully",
@@ -27,7 +28,18 @@
         "profileUpdated": "Profile updated successfully",
         "notFound": "User not found!",
         "emailTaken": "A user with that email has already been registered!",
-        "usernameTaken": "A user with that username has already been registered!"
+        "usernameTaken": "A user with that username has already been registered!",
+        "created": "User created successfully",
+        "updated": "User updated successfully",
+        "activated": "User activated",
+        "deactivated": "User deactivated",
+        "deleted": "User deleted successfully",
+        "roleNotAllowed": "You cannot give this role",
+        "cannotChangeOwnRole": "You cannot change your own role",
+        "notAllowed": "You cannot change this account",
+        "cannotChangeOwnStatus": "You cannot deactivate your own account",
+        "cannotDeleteSelf": "You cannot delete your own account",
+        "inUse": "This account is used by {count} records, so it cannot be deleted"
     },
     "email": {
         "notConfigured": "Email is not configured!",
@@ -76,7 +88,8 @@
         "uploadInvalid": "The upload could not be read: send one file in the expected field",
         "fileTypeNotAllowed": "File type not allowed",
         "fileTypeNotAllowedList": "File type not allowed (allowed: {types})",
-        "fileValidationFailed": "File validation failed"
+        "fileValidationFailed": "File validation failed",
+        "fileContentInvalid": "File content does not match its type"
     },
     "validation": {
         "identifierRequired": "Email or username is required",
@@ -103,6 +116,17 @@
         "sortOneOf": "sort must be one of: {values}",
         "searchMax": "search must be at most {max} characters",
         "idRequired": "id is required",
-        "idInvalid": "id is not a valid id"
+        "idInvalid": "id is not a valid id",
+        "nameRequired": "Name is required",
+        "usernameRequired": "Username is required",
+        "usernameInvalid": "Username must be 3-30 letters, digits, dots, underscores or hyphens",
+        "roleRequired": "Role is required",
+        "roleOneOf": "role must be one of: {values}",
+        "activeInvalid": "active must be true or false",
+        "activeRequired": "active is required",
+        "statusInvalid": "status must be active or inactive",
+        "countryInvalid": "Choose a country from the list",
+        "requestKeyRequired": "requestKey is required",
+        "requestKeyInvalid": "requestKey must be a UUID"
     }
 }

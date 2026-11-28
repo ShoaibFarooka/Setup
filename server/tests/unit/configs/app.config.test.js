@@ -73,6 +73,14 @@ describe('app.config', () => {
             auth: { accessTokenExpiryTime: '5m', refreshTokenExpiryTime: '7d' },
             email: { enabled: false, port: 587, secure: false },
         });
+        // Uploaded files: server/uploads unless UPLOADS_DIR says otherwise
+        expect(config.uploadsDir).toBe(require('node:path').resolve(__dirname, '../../../uploads'));
+    });
+
+    test('UPLOADS_DIR moves the uploaded files (a volume in production)', () => {
+        const config = loadConfig({ UPLOADS_DIR: '/srv/app-uploads' });
+
+        expect(config.uploadsDir).toBe(require('node:path').resolve('/srv/app-uploads'));
     });
 
     test('empty text values count as not set, like in .env.example', () => {

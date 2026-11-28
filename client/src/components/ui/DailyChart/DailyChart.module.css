@@ -1,0 +1,89 @@
+/* The daily bars: the metric toggle, the chart scaled to its box, a tooltip over the hovered day */
+.chart {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.toolbar {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.frame {
+    position: relative;
+}
+
+.svg {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    overflow: visible;
+    border-radius: var(--radius-sm);
+    touch-action: pan-y;
+
+    &:focus-visible {
+        outline: 2px solid var(--color-focus-ring);
+        outline-offset: 4px;
+    }
+}
+
+/* Recessive grid and axis: they guide, the bars speak */
+.grid {
+    stroke: var(--color-border);
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+}
+
+.baseline {
+    stroke: var(--color-border-strong);
+    stroke-width: 1;
+}
+
+.axis {
+    fill: var(--color-text-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.bar {
+    fill: var(--color-primary);
+    transition: opacity var(--duration-fast) var(--easing);
+}
+
+/* The other days while one is looked at */
+.dim {
+    opacity: 0.45;
+}
+
+.highlight {
+    fill: var(--color-hover);
+}
+
+.tooltip {
+    position: absolute;
+    inset-block-start: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-md);
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    pointer-events: none;
+    translate: -50% 0;
+}
+
+/* The same figures as a table, for screen readers only */
+.hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

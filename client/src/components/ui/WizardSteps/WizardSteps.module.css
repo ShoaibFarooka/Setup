@@ -1,0 +1,82 @@
+/* The wizard's steps: numbered, in a row that wraps; on tablets only the current step keeps its name, on phones
+   none does (the step's heading says it), so the numbers fit on one line */
+.steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.step {
+    display: flex;
+    color: var(--color-text-muted);
+}
+
+/* A step not opened yet, or the current one (done ones are buttons) */
+.static {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-height-sm);
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-md);
+}
+
+.number {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+}
+
+.done .number {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.current {
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+}
+
+.current .number {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+}
+
+/* Hidden from sight only: screen readers still read each step's name */
+@media (max-width: 768px) {
+    .done .label,
+    .next .label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 480px) {
+    .steps {
+        gap: var(--space-1);
+    }
+
+    .current .label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

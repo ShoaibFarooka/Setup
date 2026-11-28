@@ -1,5 +1,5 @@
 const yup = require('yup');
-const { idParams, paginationQuery } = require('../../../src/validations/common.validation');
+const { countryCode, idParams, paginationQuery, requestKey } = require('../../../src/validations/common.validation');
 const { translate } = require('../../../src/utils/i18n.util');
 
 // The schemas give keys; this is the English text people get (the key with Yup's params filled in)
@@ -47,6 +47,25 @@ describe('paginationQuery with extra filters', () => {
 
     test('a value the filter does not know is refused', async () => {
         await expect(schema.validate({ role: 'owner' })).rejects.toThrow('validation.roleInvalid');
+    });
+});
+
+describe('countryCode', () => {
+    test('a listed code, in any case, is stored upper case', async () => {
+        expect(await countryCode.validate(' pk ')).toBe('PK');
+    });
+
+    test('anything else is refused', async () => {
+        expect(await refusal(countryCode, 'QQ')).toBe('Choose a country from the list');
+        expect(await refusal(countryCode, 'Pakistan')).toBe('Choose a country from the list');
+    });
+});
+
+describe('requestKey', () => {
+    test('a UUID is accepted; anything else, or nothing, is refused', async () => {
+        await expect(requestKey.validate('3f1c2a9e-7b4d-4c1e-9a2b-8d6e5f4a3b2c')).resolves.toBeTruthy();
+        expect(await refusal(requestKey, 'not-a-key')).toBe('requestKey must be a UUID');
+        expect(await refusal(requestKey, undefined)).toBe('requestKey is required');
     });
 });
 

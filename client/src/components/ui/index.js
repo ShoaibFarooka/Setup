@@ -14,6 +14,7 @@ export { default as PasswordInput } from './PasswordInput/PasswordInput';
 export { default as Textarea } from './Textarea/Textarea';
 export { default as Select } from './Select/Select';
 export { default as SearchSelect } from './SearchSelect/SearchSelect';
+export { default as ImageInput } from './ImageInput/ImageInput';
 export { default as Checkbox } from './Checkbox/Checkbox';
 export { default as RadioGroup } from './RadioGroup/RadioGroup';
 export { default as Switch } from './Switch/Switch';
@@ -27,6 +28,10 @@ export { default as Badge } from './Badge/Badge';
 export { default as Avatar } from './Avatar/Avatar';
 export { default as Divider } from './Divider/Divider';
 export { default as PaginationHandler } from './PaginationHandler/PaginationHandler';
+export { default as StatTile } from './StatTile/StatTile';
+export { default as BarList } from './BarList/BarList';
+export { default as DailyChart } from './DailyChart/DailyChart';
+export { default as WizardSteps } from './WizardSteps/WizardSteps';
 
 // Feedback
 export { default as Alert } from './Alert/Alert';

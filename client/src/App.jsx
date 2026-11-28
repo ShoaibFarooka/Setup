@@ -5,7 +5,7 @@ import { UiProvider } from './components/ui';
 import useLanguage from './hooks/useLanguage';
 
 const App = () => {
-    const { dir, t, formatNumber } = useLanguage();
+    const { dir, t, formatNumber, formatDate } = useLanguage();
 
     // The ui kit's own words, in the current language (components/ui/UiProvider/uiTexts.js)
     const uiTexts = useMemo(() => ({
@@ -16,7 +16,19 @@ const App = () => {
         hidePassword: t('ui.hidePassword'),
         emptyTable: t('ui.emptyTable'),
         noOptions: t('ui.noOptions'),
+        chooseImage: t('ui.chooseImage'),
+        changeImage: t('ui.changeImage'),
+        removeImage: t('ui.removeImage'),
         formatNumber,
+        formatDate,
+        stat: {
+            up: (percent) => t('ui.stat.up', { percent }),
+            down: (percent) => t('ui.stat.down', { percent }),
+            same: t('ui.stat.same'),
+            newOnes: t('ui.stat.newOnes'),
+            none: t('ui.stat.none'),
+        },
+        chart: { show: t('ui.chart.show'), today: t('ui.chart.today'), day: t('ui.chart.day'), table: t('ui.chart.table') },
         pagination: {
             label: t('ui.pagination.label'),
             previous: t('ui.pagination.previous'),
@@ -24,7 +36,7 @@ const App = () => {
             page: (page) => t('ui.pagination.page', { page }),
             summary: (values) => t('ui.pagination.summary', values),
         },
-    }), [t, formatNumber]);
+    }), [t, formatNumber, formatDate]);
 
     return (
         <UiProvider direction={dir} texts={uiTexts}>

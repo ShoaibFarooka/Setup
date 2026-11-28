@@ -228,6 +228,29 @@ English and Arabic (right to left), switched with the globe button next to the t
 3. **Check new pages in Arabic:** `e2e/a11y.spec.js` runs every page in both languages (`ar` headings in `PAGES`); `e2e/visual.spec.js` has Arabic screenshots of the main layouts. `useLanguage(page, 'ar')` from `e2e/fixtures.js` opens a test in Arabic.
 4. **A new language:** `src/locales/<code>.json`, its entry in `LANGUAGES` (`lib/i18n.js`) and in `index.html`, the server's (`../CLAUDE.md`), and its pages in the E2E specs.
 
+## Multi-step forms and drafts
+
+A long form keeps what was typed when the tab reloads, without keeping it longer than needed:
+
+```js
+const EMPTY = { step: 0, customer: '', items: [] };
+const [draft, setDraft, clearDraft] = useSessionDraft('order-wizard', EMPTY);   // hooks/useSessionDraft.js
+setDraft((current) => ({ ...current, step: current.step + 1 }));                   // saved as it changes
+clearDraft();                                                                      // after submitting, or "Start over"
+
+<WizardSteps label={t('order.steps')} steps={[t('order.customer'), t('order.items'), t('order.review')]} current={draft.step} onOpen={(step) => setDraft({ ...draft, step })} />
+<ServerErrors error={submit.error} />   // a refusal's message and every field's message, for fields not on this step
+```
+
+- Drafts live in `sessionStorage` (this tab only) under one prefix (`lib/drafts.js`). They may hold personal data, so `AuthProvider` clears **all** of them whenever nobody is logged in, and the next person at a shared computer never sees them. Never keep a draft in `localStorage`.
+- Blocked storage (private mode) only means nothing is remembered: the form still works.
+- `components/ServerErrors` shows a refused submission in one `Alert`: on a step without the field, its own error would go unseen.
+- **Created once:** a form whose create must never happen twice (an order, a payment) makes a request key when it starts (`newRequestKey()`, `utils/requestKey.js`), keeps it in its draft (a reload keeps the same key) and sends it with the create; the server returns the record made the first time for a repeated key (server README, "Creating once"). A new form gets a new key.
+
+## Countries
+
+`constants/countries.js` lists ISO 3166-1 alpha-2 codes, the same list as the server's (`tests/unit/utils/countryUtils.test.js` checks they stay equal). Records store the code; names come from the browser itself (`Intl.DisplayNames`), in any language, so there is no list of names to keep up to date: `countryName('PK', language)`, and `countryOptions(language)` for a `SearchSelect` (sorted by name in that language; `language` from `useLanguage()`). The server checks a code with `countryCode` (`common.validation.js`). Not every project needs them: delete both lists and their tests if yours does not.
+
 ## Pages, routes and roles
 
 Routes are in `router/RouteConfig.jsx`:
@@ -357,7 +380,11 @@ const { items = [], pagination } = products.data ?? {};
 | `utils/listUtils.js` | `withoutEmpty(params)` for the service |
 | `components/ui/PaginationHandler` | below |
 
-**The working example** is the admin Users page (`/users`; `pages/users/Users/Users.jsx`, `hooks/useUsers.js`, `userService.list`, `tests/integration/users.test.jsx`, `e2e/users.spec.js`), with every state: `Skeleton` on the first load, the table dimmed while the next page loads, an empty message naming the search, an `Alert` with **Try again** on errors. A project usually removes it early (root README, "Starting a new project", step 5); the recipe above and the hooks' own tests (`tests/unit/hooks/listHooks.test.jsx`) do not depend on it.
+**Shared layouts:** `styles/listPage.module.css` (heading with its main action, a toolbar of search, filters and sort, the table in a card with the pagination) and `styles/recordForm.module.css` (a dialog's form in two columns, one on phones).
+
+**Records admins manage** (root `CLAUDE.md`, "Records admins manage"): each row's "⋮" menu is `components/RowActions` (only the actions this user may take: `canManage` from `constants/appConstants.js` for accounts), and deleting goes through `confirmDelete({ title, inUseTitle, onDelete, onDeactivate })` (`utils/confirmDelete.js`): it asks first and, when the server answers `409` (the record is in use), offers to deactivate it instead. The delete mutation sets `meta: { silentError: true }`, since `confirmDelete` shows the outcome.
+
+**The working example** is the admin Users page (`/users`; `pages/users/Users/Users.jsx` with `components/UserForm`, `hooks/useUsers.js`, `useSaveUser`, `useUserStatus`, `useDeleteUser`, `userService`, `tests/integration/users.test.jsx` and `usersManage.test.jsx`, `e2e/users.spec.js`): list, filters by role and status, create, edit, activate / deactivate and delete, with every state: `Skeleton` on the first load, the table dimmed while the next page loads, an empty message naming the search, an `Alert` with **Try again** on errors. A project usually removes it early (root README, "Starting a new project", step 5); the recipe above and the hooks' own tests (`tests/unit/hooks/listHooks.test.jsx`) do not depend on it.
 
 `components/ui/PaginationHandler` shows "Showing 20 / 28 (Page 1 of 2)" with previous / page numbers / next buttons. It only displays pages and reports clicks.
 
@@ -388,8 +415,9 @@ The simple components are our own (CSS Modules + theme tokens), so every project
 | Group | Components | Built on |
 |---|---|---|
 | Actions | `Button` (primary, secondary, ghost, ghostInverse for brand-coloured areas, danger, dangerOutline; sm/md/lg; `loading`), `IconButton` (icon only, `label` required), `TextLink` (a link in text: `to` for a page of the app, `href` for another site, opened safely in a new tab; primary/muted), `DropdownMenu` | own; DropdownMenu: Ant Design |
-| Forms | `FormField` (label + control + hint + error, linked for screen readers), `Input`, `PasswordInput`, `Textarea`, `Select` (native, short lists), `SearchSelect` (type to find a choice: long lists, `multiple`, `onSearch` for choices from the server; loads on first use; `notFoundText`, `loadingText`), `Checkbox`, `RadioGroup`, `Switch` | own; SearchSelect: Ant Design |
-| Content | `Card` (`title`, `actions`, `padding`), `DescriptionList`, `Table`, `Tabs`, `Badge`, `Avatar`, `Divider`, `PaginationHandler` | own; Table, Tabs: Ant Design |
+| Forms | `FormField` (label + control + hint + error, linked for screen readers), `Input`, `PasswordInput`, `Textarea`, `Select` (native, short lists), `SearchSelect` (type to find a choice: long lists, `multiple`, `onSearch` for choices from the server; loads on first use; `notFoundText`, `loadingText`), `ImageInput` (one image with a preview: `src` the current one, e.g. `serverFileUrl(user.avatarUrl)`; `value` `undefined` keep / a `File` new / `null` removed; send the file with `FormData`; its words from `UiProvider` texts), `Checkbox`, `RadioGroup`, `Switch` | own; SearchSelect: Ant Design |
+| Content | `Card` (`title`, `actions`, `padding`), `DescriptionList`, `Table`, `Tabs`, `Badge`, `Avatar`, `Divider`, `PaginationHandler`, `WizardSteps` (the steps of a multi-step form: done ones open again, `aria-current="step"`) | own; Table, Tabs: Ant Design |
+| Figures | `StatTile` (a figure with a change in words and an arrow, never colour alone; optional link), `BarList` (a ranked list with bars, readable as text), `DailyChart` (bars per day in SVG, one series at a time: hover and arrow keys, a hidden table for screen readers; no chart library). Their words, digits and dates come from `UiProvider` texts (`stat`, `chart`, `formatNumber`, `formatDate`, passed translated in `App.jsx`) | own |
 | Feedback | `Alert`, `EmptyState` (empty lists, 404, errors, done screens; tones `neutral`, `success`, `warning`, `danger`), `Spinner`, `Skeleton`, `Tooltip`, `Modal`, `toast.success/error/warning/info()` (a success stays 5 seconds, the others 3), `confirm({ title, confirmText, danger, onConfirm })` | own; Tooltip, Modal, toast, confirm: Ant Design |
 | Setup | `UiProvider` (themes Ant Design, used once in `App.jsx`) | |
 

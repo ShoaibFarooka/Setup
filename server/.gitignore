@@ -10,6 +10,9 @@ npm-debug.log*
 
 coverage/
 
+# Uploaded files (UPLOADS_DIR): back them up with the database, never commit them
+uploads/
+
 .DS_Store
 Thumbs.db
 

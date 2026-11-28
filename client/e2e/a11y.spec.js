@@ -12,7 +12,8 @@ const PAGES = [
     { name: '404', path: '/this-page-does-not-exist', heading: 'Page not found', loggedIn: false, ar: { heading: 'الصفحة غير موجودة' } },
     { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true, ar: { heading: 'لوحة التحكم' } },
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true, ar: { heading: 'الملف الشخصي' } },
-    { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)', ar: { heading: 'المستخدمون', waitFor: 'عرض ٢٠ من ٢٨ (الصفحة ١ من ٢)' } },
+    // The sample users only: flow tests add and remove accounts meanwhile
+    { name: 'users', path: '/users?search=sample', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 23 (Page 1 of 2)', ar: { heading: 'المستخدمون', waitFor: 'عرض ٢٠ من ٢٣ (الصفحة ١ من ٢)' } },
     // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table). Its own
     // texts are English test content; in Arabic it checks the components right to left, with their own words
     { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], ar: { heading: 'UI kit', waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'] } },

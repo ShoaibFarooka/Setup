@@ -116,7 +116,39 @@
         "loadFailed": "The users could not be loaded",
         "tryAgain": "Try again",
         "noMatch": "No users match \"{search}\"",
-        "empty": "No users yet"
+        "empty": "No users yet",
+        "status": "Status",
+        "active": "Active",
+        "inactive": "Inactive",
+        "allRoles": "All roles",
+        "allStatuses": "All statuses",
+        "new": "New user",
+        "you": "You",
+        "actions": "Actions",
+        "actionsFor": "Actions for {name}",
+        "edit": "Edit",
+        "deactivate": "Deactivate",
+        "activate": "Activate",
+        "delete": "Delete",
+        "deactivateTitle": "Deactivate {name}?",
+        "deactivateText": "The account is logged out everywhere and cannot log in until it is activated again.",
+        "deleteTitle": "Delete {name}?",
+        "inUseTitle": "{name} cannot be deleted",
+        "noFilterMatch": "No users match these filters",
+        "editTitle": "Edit user",
+        "createTitle": "New user",
+        "ownRoleHint": "Your own role cannot be changed",
+        "newPassword": "New password",
+        "password": "Password",
+        "newPasswordHint": "Leave it empty to keep the password. A new one logs the account out everywhere.",
+        "passwordHint": "8-72 characters with a letter and a number",
+        "cancel": "Cancel",
+        "save": "Save",
+        "created": "User created",
+        "updated": "User updated",
+        "activated": "User activated",
+        "deactivated": "User deactivated",
+        "deleted": "User deleted"
     },
     "connection": {
         "databaseTitle": "Cannot reach the database",
@@ -155,7 +187,11 @@
         "emailInvalid": "Enter a valid email address!",
         "nameRequired": "Name is required!",
         "nameMin": "Name must be at least 2 characters!",
-        "nameMax": "Name must be at most 60 characters!"
+        "nameMax": "Name must be at most 60 characters!",
+        "usernameRequired": "Username is required!",
+        "usernameInvalid": "Username must be 3-30 letters, digits, dots, underscores or hyphens!",
+        "passwordRule": "Password must be 8-72 characters with a letter and a number!",
+        "roleRequired": "Role is required!"
     },
     "ui": {
         "loading": "Loading",
@@ -164,13 +200,35 @@
         "showPassword": "Show password",
         "hidePassword": "Hide password",
         "emptyTable": "Nothing here yet",
-    "noOptions": "Nothing found",
+        "noOptions": "Nothing found",
         "pagination": {
             "label": "Pagination",
             "summary": "Showing {count} / {total} (Page {page} of {pages})",
             "previous": "Previous page",
             "next": "Next page",
             "page": "Page {page}"
+        },
+        "chooseImage": "Choose image",
+        "changeImage": "Change image",
+        "removeImage": "Remove image",
+        "stat": {
+            "up": "Up {percent}% from last month",
+            "down": "Down {percent}% from last month",
+            "same": "Same as last month",
+            "newOnes": "New this month",
+            "none": "None yet"
+        },
+        "chart": {
+            "show": "Show per day",
+            "today": "Today",
+            "day": "Day",
+            "table": "Figures per day"
         }
+    },
+    "records": {
+        "deleteText": "This cannot be undone.",
+        "delete": "Delete",
+        "deactivate": "Deactivate",
+        "inUseText": "{message}. Deactivate it instead: it stays where it is used, and can be activated again."
     }
 }

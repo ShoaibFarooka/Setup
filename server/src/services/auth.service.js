@@ -34,6 +34,11 @@ const loginUser = async (loginData) => {
         throwError('auth.invalidCredentials', 401);
     }
 
+    // Said only after the right password, so it never tells a stranger which accounts exist
+    if (user.active === false) {
+        throwError('auth.accountDeactivated', 403);
+    }
+
     const { accessToken, refreshToken } = createTokens(user);
 
     // A new session per login, so every device stays logged in independently
@@ -63,8 +68,9 @@ const refreshToken = async (refreshToken) => {
     }
 
     // Current email and role from the database, in case they changed since login
-    const user = await userRepository.findUserById(payload.id, { email: 1, role: 1 });
-    if (!user) {
+    // Deleted or deactivated since: the session ends
+    const user = await userRepository.findUserById(payload.id, { email: 1, role: 1, active: 1 });
+    if (!user || user.active === false) {
         await sessionRepository.deleteSessionById(session._id);
         throwError('auth.refreshTokenInvalid', 401);
     }

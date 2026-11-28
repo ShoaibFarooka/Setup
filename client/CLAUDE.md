@@ -25,7 +25,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 - **Looks:** `e2e/visual.spec.js` compares screenshots with the approved ones in `e2e/__screenshots__` (desktop 1440 and 768px, a phone; light and dark). A new page or a new menu or dialog goes into it.
   - **An unintended difference is a bug:** read the expected, actual and diff images in `test-results/`, and fix the cause.
   - **After an intended change:** update only the changed pages' screenshots (`npx playwright test e2e/visual.spec.js -g "<page>" --update-snapshots`; `npm run e2e:update` redoes all of them, for shared changes), then **open and read every new or changed screenshot** before saying the work is done. Never update screenshots without looking at them.
-- **Data:** never confirm actions on shared accounts that would disturb other tests running in parallel (for example "log out everywhere" and the password reset: each has its own account and runs on one project only). A new account in `e2e-accounts.json` means one sample user fewer in `e2e-server.js` (the lists expect 28 users).
+- **Data:** never confirm actions on shared accounts that would disturb other tests running in parallel (for example "log out everywhere" and the password reset: each has its own account and runs on one project only). Flow tests that create records make their own, uniquely named (and delete them), and every list total or screenshot looks only at records the flow tests never touch (the Users checks search for the 23 sample users: `?search=sample`).
 - **Emails:** the E2E server writes them to a temporary outbox instead of sending; read them with `clearEmail(to)` / `readEmail(to)` from `e2e/fixtures.js`.
 - **Report** what was run, which screenshots you looked at, what you found and fixed, and anything not covered.
 - **Exploring something the tests don't reach** (a hover state, a long text): use a connected browser tool (Claude in Chrome), or a temporary Playwright script in your scratchpad, and delete it afterwards.
@@ -70,6 +70,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 
 - Validation rules live in Yup schemas in `validations/<feature>Validations.js`, never inline in components. Their messages are keys (`'validation.emailRequired'`): keep the errors in state and show them with `t(errors.email)`. Forms check them with `validateForm(schema, values)` (`utils/validationUtils.js`) before calling the mutation.
 - The schemas mirror the server's rules for quick feedback; the server stays the authority. When a server rule changes, update the matching schema and its test in `tests/unit/validations/`.
+- A long or multi-step form keeps its draft with `useSessionDraft(key, empty)` (README "Multi-step forms and drafts"): sessionStorage, cleared after submitting and at logout. Never `localStorage`, never a draft kept by hand.
 
 ## Auth and routes
 

@@ -1,0 +1,76 @@
+/* A headline figure in a card of its own: name, big number, a line of context */
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+
+/* A tile that opens a page */
+.link {
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--easing), background-color var(--duration-fast) var(--easing);
+
+    &:hover {
+        border-color: var(--color-primary);
+    }
+
+    &:active {
+        background: var(--color-primary-soft);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-focus-ring);
+        outline-offset: 2px;
+    }
+}
+
+.label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-medium);
+}
+
+.icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    color: var(--color-primary);
+}
+
+.icon svg {
+    inline-size: 100%;
+    block-size: 100%;
+}
+
+.value {
+    font-size: var(--font-size-3xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.line {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+}
+
+.arrow {
+    flex: none;
+}
+
+/* Arrows point the way of reading: mirrored right to left */
+:global([dir='rtl']) .arrow {
+    transform: scaleX(-1);
+}
