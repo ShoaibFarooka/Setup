@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import AntdButton from 'antd/es/button';
 import ThemeProvider from '@/contexts/ThemeProvider';
 import { Button, DropdownMenu, Modal, Table, Tabs, Tooltip, UiProvider, confirm, toast } from '@/components/ui';
+// The registration UiProvider does, to see what toast passes to Ant Design
+import { SUCCESS_SECONDS, registerFeedback, resetFeedback } from '@/components/ui/feedback/feedback';
 
 // The wrappers as the app uses them: inside the theme and UiProvider
 const renderUi = (ui) => {
@@ -127,6 +129,20 @@ describe('toast and confirm', () => {
         expect(await screen.findByText('Failed')).toBeInTheDocument();
         expect(await screen.findByText('Careful')).toBeInTheDocument();
         expect(await screen.findByText('Heads up')).toBeInTheDocument();
+    });
+
+    // Confirmations stay long enough to finish reading (slower readers, screen readers); the rest keep the default
+    test('a confirmation stays 5 seconds, other notices keep the default', () => {
+        const message = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() };
+        registerFeedback({ message, modal: {} });
+
+        toast.success('Saved');
+        toast.error('Failed');
+
+        expect(SUCCESS_SECONDS).toBe(5);
+        expect(message.success).toHaveBeenCalledWith('Saved', 5);
+        expect(message.error).toHaveBeenCalledWith('Failed');
+        resetFeedback();
     });
 
     test('confirm asks first and runs the action only when confirmed', async () => {

@@ -9,7 +9,7 @@ const BrandLogo = ({ variant = 'dark', compact = false }) => {
 
     return (
         <div className={clsx(styles.logo, variant === 'light' && styles.light, compact && styles.compact)}>
-            <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
+            <svg viewBox="0 0 64 64" width={size} height={size} className={styles.crest} aria-hidden="true">
                 <rect width="64" height="64" rx="14" className={styles.crestBg} />
                 <text x="32" y="43" textAnchor="middle" className={styles.crestLetter}>{APP_NAME.charAt(0)}</text>
             </svg>

@@ -35,9 +35,12 @@
     display: none;
 }
 
+/* Kept inside the sidebar's padding: a long app name wraps instead of reaching the edges */
 .logo {
     flex-shrink: 0;
+    max-width: 100%;
     margin-top: var(--space-10);
+    padding-inline: var(--space-5);
 }
 
 /* Takes the space between the logo and the footer and scrolls when the pages do not fit */

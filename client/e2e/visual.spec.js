@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { THEMES, accounts, expect, fillMenu, pageReady, test } from './fixtures';
 
 // Screenshots compared with approved ones (e2e/__screenshots__): an unintended visual change fails the test
@@ -14,6 +15,15 @@ const PAGES = [
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
     { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)' },
 ];
+
+// Values that change between runs (dates of the test data) are marked data-varies by the page: table cells are
+// masked, other elements drawn invisible (screenshot.css), since a mask would take their changing width
+const varying = (page) => ({ mask: [page.locator('td[data-varies]')], stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)) });
+
+// Behind a dialog's or the menu drawer's backdrop the page is dimmed, so a change there (a renamed app in the
+// header) differs from the approved image by less than the default per-pixel colour threshold (0.2) and would pass
+// unseen: compared stricter
+const BEHIND_BACKDROP = { threshold: 0.05 };
 
 const sizes = (projectName) => (projectName === 'desktop'
     ? [{ label: '1440', viewport: { width: 1440, height: 900 } }, { label: '768', viewport: { width: 768, height: 1024 } }]
@@ -35,8 +45,7 @@ for (const theme of THEMES) {
                 if (waitFor) {
                     await expect(page.getByText(waitFor)).toBeVisible();
                 }
-                // Dates of when the test data was created change on every run: masked, so they never cause a diff
-                await expect(page).toHaveScreenshot(`${name}-${theme}-${label}.png`, { mask: [page.locator('td:last-child')] });
+                await expect(page).toHaveScreenshot(`${name}-${theme}-${label}.png`, varying(page));
             }
         });
     }
@@ -51,7 +60,7 @@ for (const theme of THEMES) {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
 
-        await expect(page).toHaveScreenshot(`profile-dialog-${theme}.png`);
+        await expect(page).toHaveScreenshot(`profile-dialog-${theme}.png`, BEHIND_BACKDROP);
         // Never confirmed: only looked at
         await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
@@ -66,7 +75,7 @@ for (const theme of THEMES) {
         const dialog = page.getByRole('dialog', { name: 'Edit profile' });
         await expect(dialog).toBeVisible();
 
-        await expect(page).toHaveScreenshot(`profile-edit-dialog-${theme}.png`);
+        await expect(page).toHaveScreenshot(`profile-edit-dialog-${theme}.png`, BEHIND_BACKDROP);
         await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
 
@@ -80,7 +89,7 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'Open menu' }).click();
         await expect(page.getByRole('button', { name: 'Close menu' })).toBeVisible();
 
-        await expect(page).toHaveScreenshot(`menu-open-${theme}.png`);
+        await expect(page).toHaveScreenshot(`menu-open-${theme}.png`, BEHIND_BACKDROP);
     });
 }
 

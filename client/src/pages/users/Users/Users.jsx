@@ -38,7 +38,8 @@ const columns = [
         dataIndex: 'role',
         render: (role) => <Badge tone={role === ROLES.admin ? 'primary' : 'neutral'}>{ROLE_LABELS[role] || role}</Badge>,
     },
-    { key: 'createdAt', title: 'Joined', dataIndex: 'createdAt', render: formatDate },
+    // data-varies: the dates change between E2E runs, so the screenshots mask them (e2e/visual.spec.js)
+    { key: 'createdAt', title: 'Joined', dataIndex: 'createdAt', render: formatDate, onCell: () => ({ 'data-varies': '' }) },
 ];
 
 // Example list page (admins): the pagination contract end to end. Page, search and sort live in the URL

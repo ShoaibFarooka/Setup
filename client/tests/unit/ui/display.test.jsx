@@ -1,4 +1,6 @@
 import { render, screen } from '@testing-library/react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Alert, Avatar, Badge, Card, DescriptionList, Divider, EmptyState, Skeleton } from '@/components/ui';
 
 describe('Card', () => {
@@ -68,6 +70,13 @@ describe('EmptyState', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'No orders yet' })).toBeInTheDocument();
         expect(screen.getByText('Orders appear here.')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
+    });
+
+    // Tones are CSS only (the tests run without CSS): each one besides neutral colours the icon with its own token
+    test.each(['success', 'warning', 'danger'])('tone %s colours the icon with its own colour', (tone) => {
+        const css = fs.readFileSync(path.join(__dirname, '../../../src/components/ui/EmptyState/EmptyState.module.css'), 'utf8');
+
+        expect(css).toContain(`.${tone} .icon {\n    color: var(--color-${tone});\n}`);
     });
 });
 

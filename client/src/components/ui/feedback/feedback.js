@@ -14,9 +14,13 @@ export const resetFeedback = () => {
     api = { message, modal: Modal };
 };
 
+// How long a confirmation ("Profile updated") stays, in seconds: 5, so slower readers and screen reader users can
+// finish it (Ant Design's default of 3 stays for the other kinds)
+export const SUCCESS_SECONDS = 5;
+
 // Short notices that disappear on their own: toast.success('Saved'), toast.error(getErrorMessage(error))
 export const toast = {
-    success: (content) => api.message.success(content),
+    success: (content) => api.message.success(content, SUCCESS_SECONDS),
     error: (content) => api.message.error(content),
     warning: (content) => api.message.warning(content),
     info: (content) => api.message.info(content),

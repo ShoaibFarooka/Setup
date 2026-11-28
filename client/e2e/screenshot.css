@@ -1,0 +1,5 @@
+/* Loaded into every page screenshot (visual.spec.js): values that change between runs, outside tables, keep their
+   space but draw nothing (a mask would be drawn at their changing width); marked table cells are masked instead */
+[data-varies]:not(td) {
+    visibility: hidden;
+}

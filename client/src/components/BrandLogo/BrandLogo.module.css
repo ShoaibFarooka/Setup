@@ -4,6 +4,11 @@
     gap: var(--space-3);
 }
 
+/* Keeps its size when a long name needs the room: the name wraps instead */
+.crest {
+    flex-shrink: 0;
+}
+
 .crestBg {
     fill: var(--color-primary);
 }
