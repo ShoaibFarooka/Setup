@@ -4,7 +4,7 @@ import styles from './UiKit.module.css';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
 import {
     Alert, Avatar, Badge, Button, Card, Checkbox, DescriptionList, DropdownMenu, EmptyState, FormField, IconButton,
-    Input, PaginationHandler, PasswordInput, RadioGroup, SearchSelect, Select, Skeleton, Switch, Table, Tabs, Textarea,
+    ImageInput, Input, PaginationHandler, PasswordInput, RadioGroup, SearchSelect, Select, Skeleton, Switch, Table, Tabs, Textarea,
 } from '@/components/ui';
 
 // Every ui component in each tone and state, on one page. It exists only in the E2E build (VITE_UI_KIT, see
@@ -28,6 +28,7 @@ const UiKit = () => {
     const [countries, setCountries] = useState(['SA']);
     const [plan, setPlan] = useState('monthly');
     const [notify, setNotify] = useState(true);
+    const [avatar, setAvatar] = useState(undefined);
 
     return (
         <main className={styles.page}>
@@ -81,6 +82,7 @@ const UiKit = () => {
                     <FormField label="Country"><SearchSelect placeholder="Type to find a country" options={COUNTRIES} value={country} onChange={setCountry} /></FormField>
                     <FormField label="Countries"><SearchSelect multiple placeholder="Type to add countries" options={COUNTRIES} value={countries} onChange={setCountries} /></FormField>
                     <FormField label="Notes"><Textarea rows={3} placeholder="Anything else" /></FormField>
+                    <FormField label="Avatar" hint="PNG or JPEG, up to 2 MB"><ImageInput accept="image/png,image/jpeg" value={avatar} onChange={setAvatar} /></FormField>
                 </div>
                 <div className={styles.row}>
                     <Checkbox label="Remember me" defaultChecked />

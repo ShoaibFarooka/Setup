@@ -17,6 +17,8 @@ const DB_PATH = path.join(os.tmpdir(), 'e2e-mongo-db');
 // Emails are not sent: each one is written here as <recipient>.json (the newest per recipient), so the tests can
 // read a reset link. client/e2e/fixtures.js reads the same folder.
 const OUTBOX_PATH = path.join(os.tmpdir(), 'e2e-outbox');
+// Uploaded files go here instead of server/uploads; emptied at every start like the database
+const UPLOADS_PATH = path.join(os.tmpdir(), 'e2e-uploads');
 
 const start = async () => {
     // Leftovers of earlier runs that were killed before they could clean up
@@ -25,6 +27,7 @@ const start = async () => {
     fs.mkdirSync(DB_PATH, { recursive: true });
     fs.rmSync(OUTBOX_PATH, { recursive: true, force: true });
     fs.mkdirSync(OUTBOX_PATH, { recursive: true });
+    fs.rmSync(UPLOADS_PATH, { recursive: true, force: true });
     const mongo = await MongoMemoryServer.create({ instance: { dbPath: DB_PATH } });
 
     // Set before the config loads; dotenv never overwrites variables that are already set
@@ -43,6 +46,7 @@ const start = async () => {
         SENDER_EMAIL: 'no-reply@example.com',
         SENDER_EMAIL_PASSWORD: 'e2e-not-used',
         CLIENT_URL: CLIENT_ORIGIN,
+        UPLOADS_DIR: UPLOADS_PATH,
         LOG_LEVEL: process.env.LOG_LEVEL || 'warn',
     });
 
@@ -100,6 +104,7 @@ const start = async () => {
         await mongoose.disconnect();
         await mongo.stop({ doCleanup: true, force: true });
         fs.rmSync(OUTBOX_PATH, { recursive: true, force: true });
+        fs.rmSync(UPLOADS_PATH, { recursive: true, force: true });
         process.exit(0);
     };
     process.on('SIGINT', stop);

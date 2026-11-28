@@ -100,6 +100,7 @@ All variables are read and validated in **one place**: `src/configs/app.config.j
 | `EMAIL_SECURE` | | `false` | `true` for port 465 |
 | `SENDER_EMAIL` / `SENDER_EMAIL_PASSWORD` | if email enabled | | SMTP login, also the "from" address |
 | `CLIENT_URL` | in production if email enabled | `http://localhost:5200` outside production | Where the browser app runs (an origin, no trailing slash); links in emails point there (password reset) |
+| `UPLOADS_DIR` | | `server/uploads` | Where uploaded files are kept (served at `/uploads`, see "File uploads"). In production a folder that survives deploys, backed up with the database |
 
 To add a variable: add it to the schema in `app.config.js`, expose it on the `config` object, and document it in `.env.example` and here.
 
@@ -251,8 +252,21 @@ router.post(
 ```
 
 - Too large or the wrong type: `400` with a clear message; the size limit stops reading early, so large uploads cost nothing.
-- Allow only the types you need, and never trust `originalname` as a file path: generate your own names.
-- Serving uploaded files is not set up (a decision per project: usually a bucket with signed URLs or a CDN).
+- **Content check:** the declared type is only the browser's claim. A PNG, JPEG, WebP, GIF or PDF must really be one (its first bytes, `src/utils/file-type.util.js`): a renamed file of another kind is refused with `400`. Other types have no check; a route that accepts them must not trust their content.
+- Allow only the types you need, and never trust `originalname` as a file path.
+
+**Keeping and serving files** (`src/utils/file-storage.util.js`): one storage per kind of file, a folder in `UPLOADS_DIR` (`server/uploads` by default, git-ignored; in production a folder that survives deploys, backed up with the database).
+
+```js
+const avatars = createFileStorage('avatars');
+const name = await avatars.save(req.file);   // a random name (never originalname), never replacing a file: store it
+avatars.url(name);                           // '/uploads/avatars/<name>': the client shows serverFileUrl(url)
+await avatars.remove(oldName);               // when nothing shows it any more (only names it made)
+await avatars.dataUri(name);                 // for a PDF; null when the file is gone
+```
+
+- `app.js` serves `UPLOADS_DIR` at `/uploads`: public under names nobody can guess, cached a year (a name never gets another file), no folder listings or hidden files, and `Cross-Origin-Resource-Policy: same-site`, so the client (another origin on the same site) can show them. Files that must stay private (a person's documents) need a protected route that checks access and sends the file instead.
+- A project that keeps files in a bucket (S3) instead keeps the same pieces: the content check, random names, and a URL per file.
 - Tests: `tests/integration/upload.test.js` shows how to test an upload route with supertest's `.attach()`.
 
 ### Emails and PDFs

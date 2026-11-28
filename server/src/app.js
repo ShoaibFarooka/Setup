@@ -73,6 +73,17 @@ app.use(config.apiPrefix, (req, res, next) => {
 app.use(config.apiPrefix, apiLimiter);
 app.use(config.apiPrefix, routes);
 
+// Uploaded files (file-storage.util.js): public under random names nobody can guess, and a name never gets another
+// file, so browsers may keep them for a year. Cross-Origin-Resource-Policy: helmet's same-origin would stop the client
+// (another origin on the same site) from showing them in <img>. No folder listings, no hidden files.
+app.use('/uploads', express.static(config.uploadsDir, {
+    index: false,
+    dotfiles: 'deny',
+    immutable: true,
+    maxAge: '1y',
+    setHeaders: (res) => res.set('Cross-Origin-Resource-Policy', 'same-site'),
+}));
+
 app.get('/', (req, res) => {
     res.status(200).json(successBody('Server is up!'));
 });
