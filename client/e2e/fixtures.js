@@ -39,10 +39,15 @@ export const useLanguage = (page, language) => page.addInitScript((code) => {
     localStorage.setItem('language', code);
 }, language);
 
-// Waits until the page is ready to be looked at: its heading is there and the web font has loaded
+// Waits until the page is ready to be looked at: its heading is there, the web font has loaded and the entry animations
+// have ended. Mid-fade, text is partly transparent: axe then measures too little contrast (seen on CI's slower machines).
+// Endless animations (spinners, skeletons) are not waited for; one cancelled meanwhile counts as ended.
 export const pageReady = async (page, heading) => {
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => Promise.all(document.getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => {}))));
 };
 
 // A PAGES entry's waitFor: one text, or several (a page whose parts load separately), each visible
