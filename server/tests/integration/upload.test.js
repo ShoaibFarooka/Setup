@@ -3,10 +3,14 @@ const request = require('supertest');
 const { uploadFile } = require('../../src/middlewares/upload.middleware');
 const { validateFile } = require('../../src/middlewares/validation.middleware');
 const errorHandler = require('../../src/middlewares/error-handler.middleware');
+const languageMiddleware = require('../../src/middlewares/language.middleware');
+const arabic = require('../../src/locales/ar.json');
 
 // A small app with one upload route, the way a real route would use the middleware
 const makeApp = (options, { required = true } = {}) => {
     const app = express();
+    // As in app.js: messages in the request's language (Accept-Language)
+    app.use(languageMiddleware);
     app.post('/upload', uploadFile('file', options), validateFile({ required }), (req, res) => {
         res.json({ name: req.file?.originalname ?? null, size: req.file?.size ?? null, type: req.file?.mimetype ?? null });
     });
@@ -30,6 +34,15 @@ describe('uploadFile + validateFile', () => {
 
         expect(res.status).toBe(400);
         expect(res.body).toEqual({ success: false, message: 'File type not allowed (allowed: image/png)' });
+    });
+
+    // Multer's own message ("Unexpected field") is English only: the answer is a translated one
+    test('a file in another field -> 400 in the language the request asks for', async () => {
+        const res = await request(makeApp()).post('/upload').set('Accept-Language', 'ar')
+            .attach('picture', png, { filename: 'logo.png', contentType: 'image/png' });
+
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ success: false, message: arabic.errors.uploadInvalid });
     });
 
     test('a file over the size limit -> 400', async () => {

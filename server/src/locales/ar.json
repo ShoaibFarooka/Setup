@@ -73,6 +73,7 @@
         "tooManyResetAttempts": "محاولات إعادة تعيين كلمة المرور الفاشلة كثيرة جدًا، يُرجى المحاولة لاحقًا",
         "fileRequired": "رفع الملف مطلوب",
         "fileTooLarge": "حجم الملف كبير جدًا",
+        "uploadInvalid": "تعذّرت قراءة الملف المرفوع: أرسل ملفًا واحدًا في الحقل المطلوب",
         "fileTypeNotAllowed": "نوع الملف غير مسموح به",
         "fileTypeNotAllowedList": "نوع الملف غير مسموح به (المسموح: {types})",
         "fileValidationFailed": "فشل التحقق من الملف"

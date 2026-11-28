@@ -7,7 +7,8 @@
         <td style="padding:{{#if rtl}}0 0 0 12px{{else}}0 12px 0 0{{/if}};vertical-align:middle;">
             <img src="{{logoSrc}}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border:0;">
         </td>
-        <td style="vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:bold;color:#4F46E5;">
+        {{!-- PDFs (pdf: true, from renderPdf) use the bundled fonts; emails a font every mail app has --}}
+        <td style="vertical-align:middle;font-family:{{#if pdf}}inherit{{else}}Arial,Helvetica,sans-serif{{/if}};font-size:20px;font-weight:bold;color:#4F46E5;">
             {{appName}}
         </td>
     </tr>

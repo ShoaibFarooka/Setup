@@ -62,8 +62,10 @@ const errorHandlerMiddleware = (error, req, res, _next) => {
         return send(400, errorBody(t('errors.validationFailed'), { errors }));
     }
 
+    // Multer's own messages are English only: too large, or another problem with the upload (another field,
+    // several files), in the request's language
     if (error.name === 'MulterError') {
-        return send(400, errorBody(error.code === 'LIMIT_FILE_SIZE' ? t('errors.fileTooLarge') : error.message));
+        return send(400, errorBody(t(error.code === 'LIMIT_FILE_SIZE' ? 'errors.fileTooLarge' : 'errors.uploadInvalid')));
     }
 
     // Client errors raised by Express itself and its body parser (e.g. malformed JSON), safe to show

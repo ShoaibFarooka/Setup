@@ -253,7 +253,7 @@ router.post(
 );
 ```
 
-- Too large or the wrong type: `400` with a clear message; the size limit stops reading early, so large uploads cost nothing.
+- Too large or the wrong type: `400` with a clear message; the size limit stops reading early, so large uploads cost nothing. Any other upload problem Multer finds (a file in another field, several files) is `400` with `errors.uploadInvalid`; every one of these messages is in the request's language (Multer's own are English only).
 - Allow only the types you need, and never trust `originalname` as a file path: generate your own names.
 - Serving uploaded files is not set up (a decision per project: usually a bucket with signed URLs or a CDN).
 - Tests: `tests/integration/upload.test.js` shows how to test an upload route with supertest's `.attach()`.
@@ -288,6 +288,9 @@ const pdf = await renderPdf('sample-report', { title: 'Users', generatedAt, rows
 res.type('application/pdf').attachment('users.pdf').send(pdf);
 ```
 
+- **Fonts:** every PDF prints with the fonts in `static/fonts` (Roboto for Latin text, Noto Sans Arabic for Arabic; OFL licences beside them, about 175 KB), never the server's: a Linux server or container often has no Arabic font, and an Arabic PDF that looks right on a developer's PC would print empty boxes there. `partials/pdf-fonts.hbs` declares them inside the layout's `<style>` as `data:` URLs with `{{{ }}}`: inside `<style>` the browser does not decode HTML entities, so an escaped URL ending in `=` would break, and the browser would quietly use a server font. `tests/unit/services/pdf.service.test.js` lists the fonts embedded in real PDFs (English and Arabic) and fails on any other, which also catches a character no bundled font has (draw marks such as arrows as SVG). To add a font: its `woff2` and licence in `static/fonts`, an entry in `PDF_FONTS` (`template.util.js`), an `@font-face` in the partial, and its name in the test.
+- **Other files in a PDF:** `staticDataUri('images/x.png')` gives any file of `static/` as a cached `data:` URL (only files inside `static/`, of known types).
+- **Two languages in one PDF:** `{{t "key"}}` writes the PDF's language (`lang`); `{{t "key" lang="en"}}` that text in another one.
 - Normal CSS works (it is Chrome). **Nothing is loaded from the network or the disk** and JavaScript is off, so data printed into a template can never make the server fetch an address: put images and fonts in as `data:` URLs.
 - One browser is started on the first PDF and reused (about a second to start); each PDF gets its own tab, closed afterwards. `closePdfBrowser()` ends it on shutdown (`index.js`).
 - **Tests that print PDFs** (a unit test of a PDF service, or an integration test of a route that answers one) call `closePdfBrowser()` in `afterAll`, as `tests/unit/services/pdf.service.test.js` does: the shared browser otherwise stays open and Jest does not exit until its timeout.

@@ -72,10 +72,22 @@ describe('error-handler.middleware', () => {
         expect(run(error)).toEqual({ status: 400, body: failure('Validation failed', { errors: { username: 'Username is invalid' } }) });
     });
 
-    test('MulterError -> 400 with its message', () => {
-        const error = Object.assign(new Error('File too large'), { name: 'MulterError' });
+    // Multer's own messages are English only: every MulterError answers a translated text
+    test.each([
+        ['LIMIT_FILE_SIZE', 'File size too large'],
+        ['LIMIT_UNEXPECTED_FILE', 'The upload could not be read: send one file in the expected field'],
+        ['LIMIT_FILE_COUNT', 'The upload could not be read: send one file in the expected field'],
+    ])('MulterError %s -> 400 with a translated message', (code, message) => {
+        const error = Object.assign(new Error('Multer English text'), { name: 'MulterError', code });
 
-        expect(run(error)).toEqual({ status: 400, body: failure('File too large') });
+        expect(run(error)).toEqual({ status: 400, body: failure(message) });
+    });
+
+    test('MulterError messages use the request language', () => {
+        const t = jest.fn((key) => `ar:${key}`);
+        const error = Object.assign(new Error('Unexpected field'), { name: 'MulterError', code: 'LIMIT_UNEXPECTED_FILE' });
+
+        expect(run(error, { t }).body).toEqual(failure('ar:errors.uploadInvalid'));
     });
 
     test('Express client errors that are safe to show -> their status and message', () => {

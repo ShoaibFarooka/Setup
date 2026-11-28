@@ -73,6 +73,7 @@
         "tooManyResetAttempts": "Too many failed password reset attempts, please try again later",
         "fileRequired": "File upload is mandatory",
         "fileTooLarge": "File size too large",
+        "uploadInvalid": "The upload could not be read: send one file in the expected field",
         "fileTypeNotAllowed": "File type not allowed",
         "fileTypeNotAllowedList": "File type not allowed (allowed: {types})",
         "fileValidationFailed": "File validation failed"

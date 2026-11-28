@@ -19,21 +19,49 @@ const TEMPLATES_DIR = path.join(__dirname, '../templates');
 // The logo in every email and PDF ({{> logo}}, from layouts/). One file, replaced per project: a PNG (mail apps
 // do not show SVG), about 4x the 40px it is shown at. Emails attach it (src="cid:logo"); PDFs embed it as a
 // data: URL, because the PDF renderer loads no files.
-const LOGO_PATH = path.join(__dirname, '../../static/images/logo.png');
+const STATIC_DIR = path.join(__dirname, '../../static');
+const LOGO_PATH = path.join(STATIC_DIR, 'images/logo.png');
 const LOGO_CID = 'logo';
-let logoDataUri = null;
 
-const getLogoDataUri = () => {
-    if (!logoDataUri || !useCache()) {
-        logoDataUri = `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString('base64')}`;
+// A file from static/ as a data: URL, for PDFs (their renderer loads no files): staticDataUri('fonts/x.woff2').
+// Kept in memory after the first read (read again each time in development, like the templates). Only files inside
+// static/ and of the types below.
+const MIME_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const dataUris = new Map();
+
+const staticDataUri = (file) => {
+    if (!dataUris.has(file) || !useCache()) {
+        const full = path.resolve(STATIC_DIR, file);
+        const type = MIME_TYPES[path.extname(full)];
+        if (!full.startsWith(STATIC_DIR + path.sep) || !type) {
+            throw new Error(`Invalid static file: ${file}`);
+        }
+        dataUris.set(file, `data:${type};base64,${fs.readFileSync(full).toString('base64')}`);
     }
-    return logoDataUri;
+    return dataUris.get(file);
 };
 
+const getLogoDataUri = () => staticDataUri('images/logo.png');
+
+// The fonts every PDF prints with (static/fonts, OFL licences there): Roboto for Latin text, Noto Sans Arabic for
+// Arabic. Bundled, because a server (often a Linux container) may have no Arabic font, or other fonts than a
+// developer's PC. Used by partials/pdf-fonts.hbs.
+const PDF_FONTS = {
+    robotoLatin400: 'fonts/roboto-latin-400.woff2',
+    robotoLatin700: 'fonts/roboto-latin-700.woff2',
+    robotoLatinExt400: 'fonts/roboto-latin-ext-400.woff2',
+    robotoLatinExt700: 'fonts/roboto-latin-ext-700.woff2',
+    sansArabic400: 'fonts/noto-sans-arabic-400.woff2',
+    sansArabic700: 'fonts/noto-sans-arabic-700.woff2',
+};
+const getPdfFonts = () => Object.fromEntries(Object.entries(PDF_FONTS).map(([name, file]) => [name, staticDataUri(file)]));
+
 const handlebars = Handlebars.create();
+// {{t "key"}} in the template's language; {{t "key" lang="en"}} in another one (a PDF that mixes two languages)
 handlebars.registerHelper('t', (key, options) => {
     const root = options.data.root;
-    return translate(root.lang ?? DEFAULT_LANGUAGE, key, { ...root, ...options.hash });
+    const { lang, ...values } = options.hash;
+    return translate(lang ?? root.lang ?? DEFAULT_LANGUAGE, key, { ...root, ...values });
 });
 const cache = new Map();
 let partialsRegistered = false;
@@ -87,6 +115,8 @@ module.exports = {
     renderTemplate,
     templateExists,
     getLogoDataUri,
+    staticDataUri,
+    getPdfFonts,
     TEMPLATES_DIR,
     LOGO_PATH,
     LOGO_CID,

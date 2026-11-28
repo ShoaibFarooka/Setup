@@ -1,5 +1,6 @@
 const fs = require('node:fs');
-const { renderTemplate, templateExists, getLogoDataUri, LOGO_PATH } = require('../../../src/utils/template.util');
+const path = require('node:path');
+const { renderTemplate, templateExists, getLogoDataUri, staticDataUri, getPdfFonts, LOGO_PATH, TEMPLATES_DIR } = require('../../../src/utils/template.util');
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -26,6 +27,40 @@ describe('template.util logo', () => {
             expect(html).toMatch(/<img src="cid:logo" width="40" height="40" alt=""/);
             expect(html).toMatch(/>\s*My App\s*<\/td>/);
         }
+    });
+});
+
+describe('template.util static files and PDF fonts', () => {
+    test('staticDataUri returns a file of static/ as a data: URL of its type', () => {
+        const uri = staticDataUri('fonts/roboto-latin-400.woff2');
+
+        expect(uri).toMatch(/^data:font\/woff2;base64,/);
+        // A real WOFF2 file
+        expect(Buffer.from(uri.split(',')[1], 'base64').subarray(0, 4).toString()).toBe('wOF2');
+    });
+
+    test.each(['../package.json', '../src/app.js', 'fonts/OFL-roboto.txt'])('staticDataUri refuses %s (outside static/ or not a known type)', (file) => {
+        expect(() => staticDataUri(file)).toThrow(`Invalid static file: ${file}`);
+    });
+
+    test('every bundled PDF font is there, as a data: URL', () => {
+        const fonts = getPdfFonts();
+
+        expect(Object.keys(fonts)).toHaveLength(6);
+        expect(Object.values(fonts).every((font) => font.startsWith('data:font/woff2;base64,'))).toBe(true);
+    });
+
+    // Inside <style> the browser does not decode HTML entities: an escaped data: URL ending in "=" would break
+    test('the PDF layout puts the fonts in unescaped; the logo uses them in PDFs and Arial in emails', () => {
+        const data = { appName: 'My App', logoSrc: 'cid:logo', name: 'Ada', resetUrl: 'http://x', minutes: 30 };
+        const fonts = { ...getPdfFonts(), robotoLatin400: 'data:font/woff2;base64,AB==' };
+
+        const pdf = renderTemplate('pdfs/sample-report', { ...data, title: 'Users', rows: [], fonts, pdf: true }, { layout: 'layouts/pdf' });
+        const email = renderTemplate('emails/reset-password', data, { layout: 'layouts/email' });
+
+        expect(pdf).toContain('url(data:font/woff2;base64,AB==)');
+        expect(pdf).toContain('font-family:inherit;');
+        expect(email).toContain('font-family:Arial,Helvetica,sans-serif;');
     });
 });
 
@@ -106,6 +141,18 @@ describe('template.util languages', () => {
         expect(english).toContain('padding:0 12px 0 0;');
         expect(arabic).toContain('<html lang="ar" dir="rtl">');
         expect(arabic).toContain('padding:0 0 0 12px;');
+    });
+
+    // A document in two languages: {{t "key" lang="en"}} picks the language per text
+    test('{{t "key" lang="..."}} writes that text in another language than the template\'s', () => {
+        const file = path.join(TEMPLATES_DIR, 'pdfs/test-two-languages.hbs');
+        fs.writeFileSync(file, '{{t "pdf.sampleReport.name"}} / {{t "pdf.sampleReport.name" lang="en"}}');
+        try {
+            const arabicName = require('../../../src/locales/ar.json').pdf.sampleReport.name;
+            expect(renderTemplate('pdfs/test-two-languages', { lang: 'ar' })).toBe(`${arabicName} / Name`);
+        } finally {
+            fs.rmSync(file, { force: true });
+        }
     });
 
     test('{{t}} output is escaped in HTML templates', () => {

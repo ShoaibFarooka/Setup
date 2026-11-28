@@ -1,2 +1,4 @@
 # Store text files with LF line endings, whatever the operating system
 * text=auto eol=lf
+# Fonts are binary: never touch their line endings (a guess would corrupt them)
+*.woff2 binary

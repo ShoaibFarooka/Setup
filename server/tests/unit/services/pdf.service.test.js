@@ -5,6 +5,9 @@ const { htmlToPdf, renderPdf, closePdfBrowser } = require('../../../src/services
 jest.setTimeout(60000);
 
 const isPdf = (buffer) => Buffer.isBuffer(buffer) && buffer.subarray(0, 5).toString() === '%PDF-';
+// The fonts a PDF embeds (/BaseFont /ABCDEF+Name): the bundled ones, or a server font that crept in
+const pdfFonts = (pdf) => [...new Set((pdf.toString('latin1').match(/\/BaseFont\s*\/[A-Z]{6}\+([\w-]+)/g) ?? []).map((font) => font.split('+')[1]))].sort();
+const BUNDLED = ['NotoSansArabic-Bold', 'NotoSansArabic-Regular', 'Roboto-Bold', 'Roboto-Regular'];
 
 afterAll(() => closePdfBrowser());
 
@@ -20,6 +23,20 @@ describe('pdf.service', () => {
         expect(pdf.length).toBeGreaterThan(1000);
         // The logo from the layout's header, embedded (the renderer loads no files)
         expect(pdf.toString('latin1')).toMatch(/\/Subtype\s*\/Image/);
+    });
+
+    // A server (often a Linux container) may have no Arabic font, or other fonts than a developer's PC: PDFs print
+    // with the fonts in static/fonts only, the same everywhere. Catches a font that fails to load (the browser then
+    // quietly uses a server font) and characters no bundled font has.
+    test.each([
+        ['en', 'Ada Lovelace', ['Roboto-Bold', 'Roboto-Regular']],
+        ['ar', 'آدا لوفليس', ['NotoSansArabic-Bold', 'NotoSansArabic-Regular']],
+    ])('a PDF in %s embeds only the bundled fonts', async (lang, name, expected) => {
+        const pdf = await renderPdf('sample-report', { title: 'Users', rows: [{ name, email: 'ada@example.com' }], lang });
+
+        const fonts = pdfFonts(pdf);
+        expect(fonts.filter((font) => !BUNDLED.includes(font))).toEqual([]);
+        expect(fonts).toEqual(expect.arrayContaining(expected));
     });
 
     test('htmlToPdf takes Puppeteer options, e.g. landscape', async () => {
