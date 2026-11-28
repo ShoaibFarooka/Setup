@@ -8,6 +8,9 @@ const API = 'http://localhost:5100';
 
 export default defineConfig({
     testDir: './e2e',
+    // E2E_VISUAL=off leaves out the screenshot comparisons: CI runs on Linux, which draws text differently from the
+    // approved (Windows) screenshots; they stay a local check before pushing (README "CI")
+    testIgnore: process.env.E2E_VISUAL === 'off' ? ['**/visual.spec.js'] : [],
     // Failure details (traces, screenshots, image diffs); the folder is replaced on every run
     outputDir: './test-results',
     // Approved screenshots, committed. Rendering differs slightly per operating system, hence the platform.

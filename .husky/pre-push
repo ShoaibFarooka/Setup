@@ -3,6 +3,6 @@
 # stops the push. Each part is skipped when its code in every pushed commit already passed (root `npm test` or an
 # earlier push: scripts/unit-tests.js), so a client-only change runs only the client suite. A pushed branch that is
 # not the checked-out one is tested on its own code, in a temporary git worktree. The full E2E suite is
-# not here (too slow for a hook): run it before pushing shared changes (CLAUDE.md, "Testing levels"). Until CI
-# exists, this is the automatic check before code leaves the machine.
+# not here (too slow for a hook): run it before pushing shared changes (CLAUDE.md, "Testing levels"). CI runs
+# everything after the push; this hook is what stops a broken push before it leaves the machine.
 node scripts/unit-tests.js --push
