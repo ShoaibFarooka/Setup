@@ -95,6 +95,7 @@ Every endpoint that returns a list is paginated; none returns all documents at o
 ## End-to-end tests (both parts together)
 
 - `cd client && npm run e2e` runs Playwright against the real API. It starts `server`'s `npm run e2e:server` (in-memory database, port 5100, accounts from `server/scripts/e2e-accounts.json`) and a production build of the client on port 5300 (`vite preview`), so the development servers keep running and no real data is touched.
+- The E2E server raises only the general rate limit (the whole run comes from one IP); the login and password-reset limits stay as in production, so their tests still mean something.
 - A change to the contract or to a flow updates the E2E tests too (`client/e2e/`), and, when a flow needs data, `server/scripts/e2e-server.js` / `e2e-accounts.json` in the same change.
 - Which E2E tests a change needs: "Testing levels" above. For a change people can see, the new or changed screenshots are always looked at (see `client/CLAUDE.md`).
 

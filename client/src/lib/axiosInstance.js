@@ -70,6 +70,16 @@ export const restoreSession = () => {
 client.interceptors.response.use(undefined, async (error) => {
     const request = error.config;
 
+    // A file request (api.file) gets its error body as a Blob too: read the server's JSON out of it, so the failure
+    // carries its message and field errors like any other
+    if (typeof Blob !== 'undefined' && error.response?.data instanceof Blob) {
+        try {
+            error.response.data = JSON.parse(await error.response.data.text());
+        } catch {
+            error.response.data = null;
+        }
+    }
+
     if (error.response?.status === 401 && request && !request.skipRefresh && !request.retried) {
         request.retried = true;
         try {
@@ -95,4 +105,9 @@ export const api = {
     put: (url, body, options) => client.put(url, body, options).then(unwrap),
     patch: (url, body, options) => client.patch(url, body, options).then(unwrap),
     delete: (url, options) => client.delete(url, options).then(unwrap),
+    // A file the server sends itself (a PDF, a CSV) instead of the JSON body -> a Blob. Failures are ApiErrors like
+    // any other request. The browser hides Content-Disposition from other origins unless the server's CORS exposes
+    // it, so callers name the file themselves (saveFile(blob, name) in utils/fileUtils.js).
+    file: (method, url, body, options) => client.request({ method, url, data: body, responseType: 'blob', ...options })
+        .then((response) => response.data),
 };

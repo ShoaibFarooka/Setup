@@ -137,6 +137,7 @@ The server answers every request in the same shape, and the client handles it in
 | `{ success: true, message, data }` | the `data` (e.g. `userService.getMe()` resolves to the user) |
 | `{ success: false, message, errors?, data? }` | a thrown **`ApiError`** |
 | no answer (server down, no network) | a thrown `ApiError` with `status: 0` |
+| a file (a PDF, a CSV), asked for with `api.file(method, url, body)` | a `Blob`; its failures are `ApiError`s like any other (the error body, a Blob too, is read as JSON). Save it with `saveFile(blob, name)` (`utils/fileUtils.js`): the browser hides `Content-Disposition` from other origins, so the client names the file |
 
 `ApiError` (`lib/apiError.js`) always has:
 
@@ -553,6 +554,8 @@ npm test -- -t "wrong credentials"            # tests whose name contains this t
 - `tests/mocks/handlers.js` is the default fake server: a visitor without a session and one valid account (`VALID_CREDENTIALS`). Its responses use `success()` / `failure()` from `tests/mocks/responses.js`, which follow the server's contract exactly.
 - `renderApp({ route })` renders the whole app at a page with fresh providers; `loggedIn()` makes the page load restore a session.
 - Change a route for one test with `server.use(http.get(..., () => failure(503, '...')))`. A request no handler answers fails the test.
+- **Files and uploads:** a route that answers a file returns `pdfFile()`; an upload handler reads the form with `readMultipart(request)` (`{ field: text, file: 'file:<name>' }`), because `request.formData()` fails on a file from the test browser (`tests/unit/lib/apiFile.test.js`). `user.upload()` drops files that do not match the input's `accept`; to test that the app refuses one, turn this off with `userEvent.setup({ applyAccept: false })` (per setup, not per call).
+- **Dialogs in jsdom:** closing animations never finish, so a closed dialog stays in the page (the test setup removes them after each test), and a second `confirm()` opened from the first gets the same title id, so it cannot be found by its accessible name: find it by its title text instead (`(await screen.findAllByText('Delete user?'))[0].closest('[role="dialog"]')`). Real browsers are fine.
 - The test browser (jsdom) runs at `http://localhost:5200` and **enforces CORS like a real browser**, so fake responses carry the server's CORS headers (`corsHeaders`) and pre-flights are answered.
 - Between tests: the session, the theme, the fake server, the query cache and Ant Design dialogs are reset (`tests/setup/setup.js`). `tests/helpers/matchMedia.js` fakes the system's light / dark setting.
 
@@ -599,6 +602,7 @@ npx playwright show-report                   # the HTML report of the last run
 - After an intended change, `npm run e2e:update` saves the new ones. **Look at them before committing**: an approved screenshot is a promise that the page looks right.
 - Screenshots are stored per operating system (`-win32`, `-linux`, ...), because fonts render slightly differently. Only the Windows ones (`-win32`) are committed, so on macOS, Linux or in CI every visual test fails at first: there, run `npm run e2e:update` once and **look at every new screenshot** before committing them. In CI they are usually made inside Playwright's Docker image so they match exactly.
 - Animations are turned off and the web font is awaited, so runs are stable. Up to 20 differing pixels are allowed (a fixed count, not a percentage, so even a small new button in a corner fails the test).
+- **Figures that change while other tests run** (a dashboard's counts, which flow tests change in parallel) can never be stable against the real API: in the screenshot test, serve fixed figures for that one request (`await page.route('**/api/dashboard', (route) => route.fulfill({ json: { success: true, message: 'OK', data: FIXED } }))`), and check the real figures in a flow test instead.
 - **Values that change between runs** (dates and ids of test data) are marked by the page with `data-varies`: a table cell through its column (`onCell: () => ({ 'data-varies': '' })`, as the Users page's "Joined"), any other element directly (`<span data-varies="">`, as the dashboard's newest users). The screenshots mask marked cells and draw other marked elements invisible (`e2e/screenshot.css`; a mask would take their changing width). Never mask by position (`td:last-child`): an actions column at the end would be masked instead of the dates.
 - **Behind a dialog or the phone menu**, the page is dimmed under a backdrop, so a change there differs too little for the default colour threshold: those screenshots are compared stricter (`BEHIND_BACKDROP` in `visual.spec.js`), and a renamed app in the header behind them fails as it should.
 - **The theme's colours** are checked by `tests/unit/styles/themeContrast.test.js` (WCAG AA, both themes) for every tone on its soft background and on the page, since axe only checks what a page shows: add a new colour pairing there.

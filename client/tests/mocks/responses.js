@@ -24,6 +24,21 @@ export const failure = (status, message, { errors, data, headers } = {}) =>
         { status, headers: { ...corsHeaders, ...headers } },
     );
 
+// A file the server sends as the file itself (api.file); its failures stay failure(...)
+export const pdfFile = (content = '%PDF-1.7 test') => new HttpResponse(content, {
+    status: 200,
+    headers: { ...corsHeaders, 'Content-Type': 'application/pdf' },
+});
+
+// The fields of a multipart/form-data request (an upload): { name: text }, and files as 'file:<file name>'. Read from
+// the raw text, because request.formData() fails on a file sent from the test browser (jsdom's File is not Node's).
+export const readMultipart = async (request) => {
+    const text = await request.clone().text();
+    // Each part: its name (and file name), its headers, an empty line, the value, then the next boundary
+    const parts = [...text.matchAll(/name="([^"]+)"(?:; filename="([^"]*)")?[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)\r\n--/g)];
+    return Object.fromEntries(parts.map(([, name, fileName, value]) => [name, fileName !== undefined ? `file:${fileName}` : value]));
+};
+
 // The browser's CORS pre-flight before a JSON request or one with an Authorization header
 export const preflight = () => new HttpResponse(null, {
     status: 204,

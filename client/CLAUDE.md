@@ -18,7 +18,7 @@ React 19 + Vite web app for the server in `../server`. `README.md` explains ever
 
 Unit tests run in jsdom: no layout, no media queries, no real server. They cannot catch overlaps, overflow, clipped text, bad contrast, a broken dark theme or a flow that breaks against the real API. `e2e/` (Playwright, README "End-to-end tests") covers that.
 
-- **Flows:** every user-facing flow gets an E2E test (log in, a form, a role's access, ...), next to the existing ones in `e2e/*.spec.js`. Use `loginAs(account)` and `openMenu()` from `e2e/fixtures.js`, the accounts from `server/scripts/e2e-accounts.json`, and find elements by role and name.
+- **Flows:** every user-facing flow gets an E2E test (log in, a form, a role's access, ...), next to the existing ones in `e2e/*.spec.js`. Use `loginAs(account)` and `openMenu()` from `e2e/fixtures.js`, the accounts from `server/scripts/e2e-accounts.json`, and find elements by role and name. Check the outcome that stays on screen (the dialog closed, the list or page shows the change), never a toast: it disappears after a few seconds and a busy run can look too late. Toast texts are checked in the page tests (Vitest).
 - **Accessibility:** `e2e/a11y.spec.js` runs axe on every page in both themes, the UI kit page included (every ui component); a new page goes into its `PAGES`. Serious problems are fixed, never ignored.
 - **Searchable lists:** pick with `choose()` from `e2e/fixtures.js` (README "Testing a SearchSelect").
 - **`PAGES` entries** (in `a11y.spec.js` and `visual.spec.js`): `account: 'admin'` for pages behind a role, `waitFor: '<text>'` when the page loads data after its heading, and values that change between runs (dates, ids) are marked `data-varies` by the page (a table column with `onCell: () => ({ 'data-varies': '' })`, other elements directly), so screenshots leave them out; never mask by position.
@@ -34,7 +34,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 
 - **Every API call goes through a hook.** Components never import axios, `lib/axiosInstance.js` or the services. Flow: component → hook (`hooks/`) → service (`services/*Service.js`) → `lib/axiosInstance.js`.
 - **Fetching:** `useQuery` in a hook (`hooks/useMe.js` is the example). **Actions:** `useMutation` in a hook (`hooks/useLogin.js`, `hooks/useLogout.js`).
-- **Services:** one function per server route in `services/<feature>Service.js`, using `api.get/post/put/patch/delete` from `lib/axiosInstance.js`. `services/` holds feature services only; shared infrastructure (axios instance, `ApiError`, session, query client) lives in `lib/`. Services only make HTTP calls (no React, no state). They return the response's `data` (the client unwraps `{ success, message, data }`) and throw `ApiError` on failure. Never read `response.data.data` or the raw axios error elsewhere.
+- **Services:** one function per server route in `services/<feature>Service.js`, using `api.get/post/put/patch/delete` from `lib/axiosInstance.js` (`api.file(method, url, body)` for a route that answers a file: a `Blob`). `services/` holds feature services only; shared infrastructure (axios instance, `ApiError`, session, query client) lives in `lib/`. Services only make HTTP calls (no React, no state). They return the response's `data` (the client unwraps `{ success, message, data }`) and throw `ApiError` on failure. Never read `response.data.data` or the raw axios error elsewhere.
 - **Errors:** always `ApiError` (`status`, `message`, `errors`, `data`, `requestId`). Display text via `getErrorMessage(error)`. Failed mutations show a message automatically; set `meta: { silentError: true }` only when the component shows the error itself.
 - **Query keys** only from `hooks/queryKeys.js`. After a mutation changes data, invalidate the affected keys in its `onSuccess`.
 - **State:** server data in the TanStack Query cache (never copied into context or state); the session in `AuthProvider` / `useAuth()`; component UI state in `useState`. No Redux.
@@ -113,6 +113,6 @@ The UI must stay restylable per project: every control and building block comes 
 ## Tests
 
 - Every change comes with tests; never skip, delete or loosen tests to make them pass.
-- Fake the server with MSW: default routes in `tests/mocks/handlers.js`, per test with `server.use(...)`. Always answer with `success()` / `failure()` from `tests/mocks/responses.js` so responses match the server's contract (and carry its CORS headers).
+- Fake the server with MSW: default routes in `tests/mocks/handlers.js`, per test with `server.use(...)`. Always answer with `success()` / `failure()` (a file: `pdfFile()`) from `tests/mocks/responses.js` so responses match the server's contract (and carry its CORS headers); read uploads with `readMultipart(request)`.
 - Page tests: `renderApp({ route })` and `loggedIn()` from `tests/helpers/renderApp.jsx`; find elements by role and accessible name, as a user would.
 - `tests/unit/` for modules, `tests/integration/` for the whole app.
