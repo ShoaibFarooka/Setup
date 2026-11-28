@@ -30,6 +30,12 @@ const findUserByEmail = (email, projection = null) =>
 
 // `password` is `select: false` on the model, so it has to be asked for explicitly.
 // Email and username are stored in lowercase, so the login is case-insensitive
+// The id of the account a login names (email or username), or null
+const findUserIdByLogin = async (identifier) => {
+    const value = identifier.trim().toLowerCase();
+    return (await User.findOne({ $or: [{ email: value }, { username: value }] }, { _id: 1 }, { lean: true }))?._id ?? null;
+};
+
 const findUserByLoginWithPassword = (identifier) => {
     const value = identifier.trim().toLowerCase();
     return User.findOne({ $or: [{ email: value }, { username: value }] }).select('+password');
@@ -52,5 +58,6 @@ module.exports = {
     userExists,
     findUserByEmail,
     findUserByLoginWithPassword,
+    findUserIdByLogin,
     updateUserById,
 };

@@ -35,8 +35,14 @@ const statusFilter = yup.string().oneOf(['active', 'inactive'], 'status must be 
 // A country (ISO 3166-1 alpha-2 code, utils/countries.util.js): stored as the code, upper case
 const countryCode = yup.string().trim().uppercase().oneOf(COUNTRY_CODES, 'Choose a country from the list');
 
+// A form's request key: a UUID the client makes once per form (utils/requestKey.js), so a create sent twice (a double
+// click, a retry after a timeout) makes one record (utils/create-once.util.js)
+const requestKey = yup.string().required('requestKey is required')
+    .matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'requestKey must be a UUID');
+
 module.exports = {
     paginationQuery,
+    requestKey,
     countryCode,
     idParams,
     statusSchema,

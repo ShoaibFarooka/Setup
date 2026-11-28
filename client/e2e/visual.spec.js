@@ -91,6 +91,9 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'New user' }).click();
         const dialog = page.getByRole('dialog', { name: 'New user' });
         await expect(dialog).toBeVisible();
+        // Moving focus into the dialog sometimes scrolls the long list behind it on a busy run: always from the top
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
         await expect(page).toHaveScreenshot(`users-new-dialog-${theme}.png`, { ...varying(page), ...BEHIND_BACKDROP });
         await dialog.getByRole('button', { name: 'Cancel' }).click();

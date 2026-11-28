@@ -217,6 +217,7 @@ clearDraft();                                                                   
 - Drafts live in `sessionStorage` (this tab only) under one prefix (`lib/drafts.js`). They may hold personal data, so `AuthProvider` clears **all** of them whenever nobody is logged in, and the next person at a shared computer never sees them. Never keep a draft in `localStorage`.
 - Blocked storage (private mode) only means nothing is remembered: the form still works.
 - `components/ServerErrors` shows a refused submission in one `Alert`: on a step without the field, its own error would go unseen.
+- **Created once:** a form whose create must never happen twice (an order, a payment) makes a request key when it starts (`newRequestKey()`, `utils/requestKey.js`), keeps it in its draft (a reload keeps the same key) and sends it with the create; the server returns the record made the first time for a repeated key (server README, "Creating once"). A new form gets a new key.
 
 ## Countries
 

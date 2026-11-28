@@ -56,6 +56,8 @@ const start = async () => {
     // last tests would be refused (429) and fail at login. Raised only here, before the app reads it; production and
     // the login and password-reset limits stay as they are, so their tests still mean something.
     config.rateLimit.max = 10000;
+    // Public pages are opened by screenshots, accessibility checks and flows alike: raised the same way
+    config.rateLimit.public.max = 10000;
     const connectDB = require('../src/database/connection');
     const userService = require('../src/services/user.service');
     const logger = require('../src/utils/logger.util');

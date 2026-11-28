@@ -36,8 +36,18 @@ const resetPasswordLimiter = rateLimit({
     message: errorBody('Too many failed password reset attempts, please try again later'),
 });
 
+// Routes that work without a login (a shared link, a QR code's page): nobody is logged in to hold to account, so a
+// stricter limit of their own (config.rateLimit.public), after apiLimiter. One per public area, from config:
+//   router.get('/verify/:code', publicLimiter, validateParams(codeParams), controller.verify)
+const publicLimiter = rateLimit({
+    windowMs: config.rateLimit.public.windowMs,
+    max: config.rateLimit.public.max,
+    message: errorBody('Too many requests from this IP, please try again later'),
+});
+
 module.exports = {
     apiLimiter,
+    publicLimiter,
     loginLimiter,
     forgotPasswordLimiter,
     resetPasswordLimiter,

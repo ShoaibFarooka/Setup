@@ -335,6 +335,24 @@ Inside a request (middleware, controllers), use `req.log` instead: same methods,
 
 **Exception:** `app.config.js` reports invalid environment variables with `console.error`, because the logger itself depends on that config.
 
+### Creating once, numbers, and the audit log
+
+**Create once, however often it is sent** (orders, payments, bookings): the client makes a request key once per form (`newRequestKey()`, client `utils/requestKey.js`) and sends it with the create. The route validates it (`requestKey` in `common.validation.js`), the model stores it with a unique index (`requestKey: { type: String, unique: true, sparse: true }`), and the service creates through `createOnce({ find, create })` (`src/utils/create-once.util.js`): the same key again returns the record made the first time (`created: false`, answer `200` instead of `201`), also when two arrive at the same moment (the duplicate key error is caught). Tested in `tests/integration/create-once.test.js`.
+
+**Numbers people read** (`INV-2026-000123`): `counterRepository.nextNumber('invoice-2026')` (`src/repositories/counter.repository.js`) gives 1, 2, 3, ... in one atomic update, so two requests never get the same number (counting the records and adding one would). A key per year gives a sequence per year. A number taken by a request that fails afterwards stays unused: sequences may have gaps.
+
+**The audit log** (who did what and when): `audit(action, options)` (`src/middlewares/audit.middleware.js`) records a request in `auditlogs` once it has been answered, so routes and controllers stay as they are:
+
+```js
+const logged = recordAudit('orders', 'order', 'order', 'number');   // create / update / status / remove for a record admins manage
+router.delete('/:id', ...adminOnly, validateParams(idParams), logged.remove, orderController.remove);
+```
+
+- Only successes are recorded, unless `failures` names an action for a failed status (failed logins: `auth.loginFailed`, with the identifier tried, never the password).
+- The record is named as it was before the request (`LABELS` in `src/services/audit.service.js`: add one per kind), so a deleted record keeps its name in the log; the account as it was named then.
+- Writing never fails the request: an error goes to the server log (`Audit entry not saved`). The log is append-only (the app never changes or deletes entries).
+- Recorded today: logins and failed logins (`auth.routes.js`), and admins' changes to accounts (`user.routes.js`). `auditLogRepository.list({ action, actor, target, search, page, limit })` reads it (paginated, newest first) for a project's own audit page or endpoint. Not every project needs it: removing it means the model, repository, service, middleware, their uses in the two route files and `tests/integration/audit.test.js`.
+
 ## Adding a new feature
 
 Example: `products`.
@@ -379,7 +397,7 @@ Protect routes with `authenticateRequest`, and restrict by role with `verifyRole
 | `GET` | `/api/users/me` | access token | The logged-in user |
 | `PATCH` | `/api/users/me` | access token | Change your own `name` and / or `email` (other fields, such as `role`, are refused); `409` when the email belongs to another account |
 
-Rate limits: 1000 requests per 15 minutes per IP on `/api`; 10 **failed** logins per 15 minutes per IP on `/api/auth/login`; 5 "forgot password" requests per 15 minutes per IP **and email address** (nobody can flood one inbox, and people behind one office IP can each ask for their own link); 10 **failed** password resets per 15 minutes per IP.
+Rate limits: 1000 requests per 15 minutes per IP on `/api`; 10 **failed** logins per 15 minutes per IP on `/api/auth/login`; 5 "forgot password" requests per 15 minutes per IP **and email address** (nobody can flood one inbox, and people behind one office IP can each ask for their own link); 10 **failed** password resets per 15 minutes per IP. Routes that work without a login (a shared link, a QR code's page) add `publicLimiter` (`src/middlewares/rate-limit.middleware.js`): 30 requests per 15 minutes per IP (`config.rateLimit.public`), one limiter per public area, raised in the E2E server like the general one.
 
 ## Authentication
 

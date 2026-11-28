@@ -112,6 +112,11 @@ const config = {
             windowMs: 15 * 60 * 1000,
             max: 10,
         },
+        // Routes that work without a login (a shared link, a QR code's page): stricter than the API's, per IP
+        public: {
+            windowMs: 15 * 60 * 1000,
+            max: 30,
+        },
     },
     auth: {
         // bcrypt cost: each +1 doubles the time to hash (and to guess) a password; 12 takes about 250ms

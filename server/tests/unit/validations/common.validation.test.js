@@ -1,5 +1,5 @@
 const yup = require('yup');
-const { countryCode, idParams, paginationQuery } = require('../../../src/validations/common.validation');
+const { countryCode, idParams, paginationQuery, requestKey } = require('../../../src/validations/common.validation');
 
 describe('paginationQuery', () => {
     const schema = paginationQuery({ sort: ['name', '-name'], defaultSort: '-name' });
@@ -47,6 +47,14 @@ describe('countryCode', () => {
     test('anything else is refused', async () => {
         await expect(countryCode.validate('QQ')).rejects.toThrow('Choose a country from the list');
         await expect(countryCode.validate('Pakistan')).rejects.toThrow('Choose a country from the list');
+    });
+});
+
+describe('requestKey', () => {
+    test('a UUID is accepted; anything else, or nothing, is refused', async () => {
+        await expect(requestKey.validate('3f1c2a9e-7b4d-4c1e-9a2b-8d6e5f4a3b2c')).resolves.toBeTruthy();
+        await expect(requestKey.validate('not-a-key')).rejects.toThrow('requestKey must be a UUID');
+        await expect(requestKey.validate(undefined)).rejects.toThrow('requestKey is required');
     });
 });
 
