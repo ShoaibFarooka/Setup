@@ -1,6 +1,6 @@
 // The root's pre-push script (scripts/unit-tests.js): which suites a push still has to run. It lives outside both
 // parts; its tests run here, in the server suite, whose cache key includes the root's scripts/ folder.
-const { keyFromListing, partsToRun } = require('../../../../scripts/unit-tests');
+const { keyFromListing, pendingRuns, runsInPlace } = require('../../../../scripts/unit-tests');
 
 const entry = (name, id, type = 'tree') => `${type === 'tree' ? '040000' : '100644'} ${type} ${id}\t${name}`;
 const listing = (changes = {}) => [
@@ -39,30 +39,51 @@ describe('scripts/unit-tests.js keyFromListing', () => {
     });
 });
 
-describe('scripts/unit-tests.js partsToRun', () => {
+describe('scripts/unit-tests.js pendingRuns', () => {
     // Fake git: a commit's tree is named after it, and each tree's parts get a key of their own
     const keyOf = (tree, part) => `${part}@${tree}`;
     const treeOf = (sha) => `tree-${sha}`;
-    const toRun = (stdin, done = []) => partsToRun(stdin, { done: new Set(done), keyOf, treeOf });
+    const toRun = (stdin, done = []) => pendingRuns(stdin, { done: new Set(done), keyOf, treeOf });
+    const parts = (runs) => runs.map(({ part, sha }) => `${part}@${sha}`);
 
-    test('no list of what is pushed: every part', () => {
-        expect(toRun('')).toEqual(['server', 'client']);
+    test('no list of what is pushed: every part, on the checked-out code', () => {
+        expect(toRun('')).toEqual([{ part: 'server', sha: null, key: null }, { part: 'client', sha: null, key: null }]);
     });
 
-    test('a commit nothing has passed on yet: every part', () => {
-        expect(toRun(pushOf('a'))).toEqual(['server', 'client']);
+    test('a commit nothing has passed on yet: every part, of that commit', () => {
+        expect(toRun(pushOf('a'))).toEqual([{ part: 'server', sha: 'a', key: 'server@tree-a' }, { part: 'client', sha: 'a', key: 'client@tree-a' }]);
     });
 
     test('a part that already passed on the pushed code is skipped', () => {
-        expect(toRun(pushOf('a'), ['server@tree-a'])).toEqual(['client']);
+        expect(parts(toRun(pushOf('a'), ['server@tree-a']))).toEqual(['client@a']);
         expect(toRun(pushOf('a'), ['server@tree-a', 'client@tree-a'])).toEqual([]);
     });
 
-    test('several refs: a part runs when any of them has not passed', () => {
-        expect(toRun(pushOf('a', 'b'), ['server@tree-a', 'client@tree-a', 'client@tree-b'])).toEqual(['server']);
+    // Each pushed commit is tested on its own code, not only the first or the checked-out one
+    test('several refs: the parts of each commit that have not passed', () => {
+        expect(parts(toRun(pushOf('a', 'b'), ['server@tree-a', 'client@tree-a', 'client@tree-b']))).toEqual(['server@b']);
+        expect(parts(toRun(pushOf('a', 'b')))).toEqual(['server@a', 'client@a', 'server@b', 'client@b']);
+    });
+
+    test('the same code pushed on two refs is tested once', () => {
+        expect(parts(toRun(pushOf('a', 'a')))).toEqual(['server@a', 'client@a']);
     });
 
     test('a push that only deletes a branch tests nothing', () => {
         expect(toRun(`(delete) ${'0'.repeat(40)} refs/heads/old ${'1'.repeat(40)}`)).toEqual([]);
+    });
+});
+
+// Pushing another branch than the checked-out one: its code must be tested, not the checked-out code
+describe('scripts/unit-tests.js runsInPlace', () => {
+    const workingKeyOf = (part) => `${part}@tree-checked-out`;
+
+    test('a plain run, or a pushed commit whose code is the checked-out code: in place', () => {
+        expect(runsInPlace({ part: 'server', sha: null, key: null }, workingKeyOf)).toBe(true);
+        expect(runsInPlace({ part: 'server', sha: 'a', key: 'server@tree-checked-out' }, workingKeyOf)).toBe(true);
+    });
+
+    test('a pushed commit with other code (another branch): in a worktree of its own', () => {
+        expect(runsInPlace({ part: 'client', sha: 'b', key: 'client@tree-b' }, workingKeyOf)).toBe(false);
     });
 });

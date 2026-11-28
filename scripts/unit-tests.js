@@ -1,7 +1,9 @@
 // Both unit suites with their coverage thresholds (what the pre-push hook checks), remembering which code passed.
 //   node scripts/unit-tests.js          run both (root `npm test`); each part's pass is remembered for its exact code
 //   node scripts/unit-tests.js --push   the pre-push hook: run only the parts whose code in a pushed commit has not
-//                                       passed yet (a client-only change skips the server suite, and the reverse)
+//                                       passed yet (a client-only change skips the server suite, and the reverse),
+//                                       on that commit's code: when it differs from the checked-out code (pushing
+//                                       another branch), in a temporary git worktree of the commit
 // A part's "exact code" is its folder plus the root files both parts run with (tooling such as this script,
 // package.json, .nvmrc, .gitattributes), taken from git's tree id of the working directory (tracked and new files,
 // not ignored ones, with the line endings a commit gets): one changed byte there means running that part again.
@@ -11,6 +13,7 @@
 const { execFileSync, execSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
@@ -38,18 +41,33 @@ const keyFromListing = (listing, part, nodeVersion = process.version) => {
 
 const partKey = (tree, part) => keyFromListing(git(['ls-tree', tree]), part);
 
-// pre-push gets one line per ref: <local ref> <local sha> <remote ref> <remote sha>; deleting a ref sends zeros.
-// No list at all (unknown): every part. Only deletions: nothing is pushed, nothing to test.
-const partsToRun = (stdin, { done, keyOf = partKey, treeOf = (sha) => git(['rev-parse', `${sha}^{tree}`]) }) => {
+// What a push still has to test: { part, sha, key } per part and pushed commit whose code has not passed yet (the
+// same code pushed on two refs counts once). pre-push gets one line per ref: <local ref> <local sha> <remote ref>
+// <remote sha>; deleting a ref sends zeros. No list at all (unknown): every part, on the checked-out code (sha null).
+// Only deletions: nothing is pushed, nothing to test.
+const pendingRuns = (stdin, { done, keyOf = partKey, treeOf = (sha) => git(['rev-parse', `${sha}^{tree}`]) }) => {
     const lines = stdin.split('\n').map((line) => line.trim()).filter(Boolean);
     if (lines.length === 0) {
-        return PARTS;
+        return PARTS.map((part) => ({ part, sha: null, key: null }));
     }
-    const trees = lines.map((line) => line.split(/\s+/)[1])
-        .filter((sha) => sha && !/^0+$/.test(sha))
-        .map(treeOf);
-    return PARTS.filter((part) => trees.some((tree) => !done.has(keyOf(tree, part))));
+    const runs = [];
+    const seen = new Set();
+    for (const sha of lines.map((line) => line.split(/\s+/)[1]).filter((value) => value && !/^0+$/.test(value))) {
+        const tree = treeOf(sha);
+        for (const part of PARTS) {
+            const key = keyOf(tree, part);
+            if (!done.has(key) && !seen.has(key)) {
+                seen.add(key);
+                runs.push({ part, sha, key });
+            }
+        }
+    }
+    return runs;
 };
+
+// Whether a run can use the checked-out code: no commit named (a plain run), or the commit's code for that part is
+// the checked-out code. Otherwise the pushed commit is tested in a worktree of its own.
+const runsInPlace = ({ part, sha, key }, workingKeyOf) => sha === null || key === workingKeyOf(part);
 
 const gitDir = () => git(['rev-parse', '--absolute-git-dir']);
 const cacheFile = () => path.join(gitDir(), 'unit-tests-passed');
@@ -74,22 +92,62 @@ const remember = (key) => {
     fs.writeFileSync(cacheFile(), `${[...passed().filter((line) => line !== key), key].slice(-KEEP).join('\n')}\n`);
 };
 
-const run = (parts) => {
+// From inside each part: the in-memory MongoDB finds its downloaded binary from the folder npm starts in
+const runSuite = (folder) => execSync('npm run test:coverage --silent', { cwd: folder, stdio: 'inherit' });
+
+// A pushed commit that is not the checked-out code: its own copy in a temporary git worktree, using the checkout's
+// installed packages (a directory link to node_modules), which is only right when the part's lock file is the same.
+// Otherwise the push stops: checking out the branch and pushing from there tests it in place.
+const runInWorktree = ({ part, sha }, workingTreeId) => {
+    const lockOf = (tree) => git(['rev-parse', `${tree}:${part}/package-lock.json`]);
+    if (lockOf(sha) !== lockOf(workingTreeId)) {
+        throw Object.assign(new Error(`${part}: the pushed commit ${sha.slice(0, 7)} has other dependencies than the checked-out code `
+            + '(package-lock.json): check that branch out and push again, so its tests run with its own packages.'), { status: 1 });
+    }
+    // The real, long path: Windows may give the temp folder as a short name (C:\Users\JOHNDO~1\...), and Vitest started
+    // there mixes both forms of the same folder and cannot find its own files
+    const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'unit-tests-push-')));
+    const link = path.join(dir, part, 'node_modules');
+    try {
+        git(['worktree', 'add', '--detach', dir, sha]);
+        fs.symlinkSync(path.join(ROOT, part, 'node_modules'), link, 'junction');
+        console.log(`${part}: testing the pushed commit ${sha.slice(0, 7)} in a temporary worktree (it is not the checked-out code).`);
+        runSuite(path.join(dir, part));
+    } finally {
+        // The link goes first, and only the link: removing the worktree must never reach the checkout's packages
+        if (fs.existsSync(link)) {
+            fs.unlinkSync(link);
+        }
+        if (fs.existsSync(link)) {
+            // Left in place rather than risk deleting through the link
+            console.error(`Could not remove the link ${link}: remove it, then the worktree (git worktree remove --force ${dir}).`);
+        } else {
+            git(['worktree', 'remove', '--force', dir]);
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }
+};
+
+const run = (runs) => {
     const before = workingTree();
-    for (const part of parts) {
-        // From inside each part: the in-memory MongoDB finds its downloaded binary from the folder npm starts in
-        execSync('npm run test:coverage --silent', { cwd: path.join(ROOT, part), stdio: 'inherit' });
-        // Remembered as soon as it passes (a later part failing does not undo it), and only when nothing changed
-        // while it ran
-        if (workingTree() === before) {
-            remember(partKey(before, part));
+    for (const pending of runs) {
+        if (runsInPlace(pending, (part) => partKey(before, part))) {
+            runSuite(path.join(ROOT, pending.part));
+            // Remembered as soon as it passes (a later part failing does not undo it), and only when nothing changed
+            // while it ran
+            if (workingTree() === before) {
+                remember(partKey(before, pending.part));
+            }
+        } else {
+            runInWorktree(pending, before);
+            remember(pending.key);
         }
     }
 };
 
 if (require.main === module) {
     try {
-        let parts = PARTS;
+        let runs = PARTS.map((part) => ({ part, sha: null, key: null }));
         if (process.argv.includes('--push')) {
             let stdin = '';
             try {
@@ -97,16 +155,19 @@ if (require.main === module) {
             } catch {
                 // No list of refs: check everything
             }
-            parts = partsToRun(stdin, { done: new Set(passed()) });
-            for (const part of PARTS.filter((name) => !parts.includes(name))) {
+            runs = pendingRuns(stdin, { done: new Set(passed()) });
+            for (const part of PARTS.filter((name) => !runs.some((pending) => pending.part === name))) {
                 console.log(`${part}: unit tests already passed for this exact code (scripts/unit-tests.js): skipped.`);
             }
         }
-        run(parts);
+        run(runs);
     } catch (error) {
-        // A failing suite has printed its own output
+        // A failing suite has printed its own output; anything else says what went wrong
+        if (!error.stdout && error.message && !error.message.startsWith('Command failed')) {
+            console.error(error.message);
+        }
         process.exit(error.status ?? 1);
     }
 }
 
-module.exports = { keyFromListing, partsToRun, PARTS };
+module.exports = { keyFromListing, pendingRuns, runsInPlace, PARTS };
