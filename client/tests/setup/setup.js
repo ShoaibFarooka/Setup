@@ -52,4 +52,10 @@ afterEach(() => {
     document.documentElement.classList.remove('theme-transition');
 });
 
-afterAll(() => server.close());
+afterAll(async () => {
+    server.close();
+    // React runs the effects of its last commit (the cleanup's unmount, Ant Design's dialogs and toasts closing) in a
+    // task of their own a moment later. Let it run while this file's page still exists: on a slow machine (CI) it
+    // otherwise runs after jsdom is gone and fails the whole run with "window is not defined", every test passed.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+});
