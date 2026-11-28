@@ -28,7 +28,8 @@ const NewestUsers = () => {
                                 <li key={user.id} className={styles.row}>
                                     <Avatar name={user.name} size="sm" />
                                     <span className={styles.name}>{user.name}</span>
-                                    <span className={styles.date}>{formatDate(user.createdAt)}</span>
+                                    {/* data-varies: changes between E2E runs, so screenshots leave it out (e2e/visual.spec.js) */}
+                                    <span className={styles.date} data-varies="">{formatDate(user.createdAt)}</span>
                                 </li>
                             ))}
                         </ul>

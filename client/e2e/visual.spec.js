@@ -1,4 +1,5 @@
-import { THEMES, accounts, expect, fillMenu, pageReady, test, useLanguage } from './fixtures';
+import { fileURLToPath } from 'node:url';
+import { THEMES, accounts, expect, fillMenu, pageReady, test, useLanguage, waitForTexts } from './fixtures';
 
 // Screenshots compared with approved ones (e2e/__screenshots__): an unintended visual change fails the test
 // and test-results/ gets the expected, actual and diff images. After an intended design change, look at the new
@@ -13,14 +14,25 @@ const PAGES = [
     { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
     { name: 'users', path: '/users', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 28 (Page 1 of 2)' },
+    // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
+    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
 ];
+
+// Values that change between runs (dates of the test data) are marked data-varies by the page: table cells are
+// masked, other elements drawn invisible (screenshot.css), since a mask would take their changing width
+const varying = (page) => ({ mask: [page.locator('td[data-varies]')], stylePath: fileURLToPath(new URL('./screenshot.css', import.meta.url)) });
+
+// Behind a dialog's or the menu drawer's backdrop the page is dimmed, so a change there (a renamed app in the
+// header) differs from the approved image by less than the default per-pixel colour threshold (0.2) and would pass
+// unseen: compared stricter
+const BEHIND_BACKDROP = { threshold: 0.05 };
 
 const sizes = (projectName) => (projectName === 'desktop'
     ? [{ label: '1440', viewport: { width: 1440, height: 900 } }, { label: '768', viewport: { width: 768, height: 1024 } }]
     : [{ label: 'phone', viewport: null }]);
 
 for (const theme of THEMES) {
-    for (const { name, path, heading, loggedIn, account, waitFor } of PAGES) {
+    for (const { name, path, heading, loggedIn, account, waitFor, fullPage = false } of PAGES) {
         test(`${name} looks as approved (${theme})`, async ({ page, loginAs }, testInfo) => {
             await page.emulateMedia({ colorScheme: theme });
             if (loggedIn) {
@@ -32,11 +44,8 @@ for (const theme of THEMES) {
                 }
                 await page.goto(path);
                 await pageReady(page, heading);
-                if (waitFor) {
-                    await expect(page.getByText(waitFor)).toBeVisible();
-                }
-                // Dates of when the test data was created change on every run: masked, so they never cause a diff
-                await expect(page).toHaveScreenshot(`${name}-${theme}-${label}.png`, { mask: [page.locator('td:last-child')] });
+                await waitForTexts(page, waitFor);
+                await expect(page).toHaveScreenshot(`${name}-${theme}-${label}.png`, { ...varying(page), fullPage });
             }
         });
     }
@@ -51,7 +60,7 @@ for (const theme of THEMES) {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
 
-        await expect(page).toHaveScreenshot(`profile-dialog-${theme}.png`);
+        await expect(page).toHaveScreenshot(`profile-dialog-${theme}.png`, BEHIND_BACKDROP);
         // Never confirmed: only looked at
         await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
@@ -66,7 +75,7 @@ for (const theme of THEMES) {
         const dialog = page.getByRole('dialog', { name: 'Edit profile' });
         await expect(dialog).toBeVisible();
 
-        await expect(page).toHaveScreenshot(`profile-edit-dialog-${theme}.png`);
+        await expect(page).toHaveScreenshot(`profile-edit-dialog-${theme}.png`, BEHIND_BACKDROP);
         await dialog.getByRole('button', { name: 'Cancel' }).click();
     });
 
@@ -80,7 +89,7 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'Open menu' }).click();
         await expect(page.getByRole('button', { name: 'Close menu' })).toBeVisible();
 
-        await expect(page).toHaveScreenshot(`menu-open-${theme}.png`);
+        await expect(page).toHaveScreenshot(`menu-open-${theme}.png`, BEHIND_BACKDROP);
     });
 }
 
@@ -91,9 +100,11 @@ const ARABIC_PAGES = [
     { name: 'dashboard', path: '/dashboard', heading: 'لوحة التحكم', loggedIn: true },
     { name: 'profile', path: '/profile', heading: 'الملف الشخصي', loggedIn: true },
     { name: 'users', path: '/users', heading: 'المستخدمون', loggedIn: true, account: 'admin', waitFor: 'عرض ٢٠ من ٢٨ (الصفحة ١ من ٢)' },
+    // The ui components right to left (the page's own texts stay English test content)
+    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
 ];
 
-for (const { name, path, heading, loggedIn, account, waitFor } of ARABIC_PAGES) {
+for (const { name, path, heading, loggedIn, account, waitFor, fullPage = false } of ARABIC_PAGES) {
     test(`${name} in Arabic looks as approved`, async ({ page, loginAs }, testInfo) => {
         await page.emulateMedia({ colorScheme: 'light' });
         await useLanguage(page, 'ar');
@@ -106,10 +117,8 @@ for (const { name, path, heading, loggedIn, account, waitFor } of ARABIC_PAGES) 
             }
             await page.goto(path);
             await pageReady(page, heading);
-            if (waitFor) {
-                await expect(page.getByText(waitFor)).toBeVisible();
-            }
-            await expect(page).toHaveScreenshot(`${name}-ar-light-${label}.png`, { mask: [page.locator('td:last-child')] });
+            await waitForTexts(page, waitFor);
+            await expect(page).toHaveScreenshot(`${name}-ar-light-${label}.png`, { ...varying(page), fullPage });
         }
     });
 }
@@ -125,7 +134,7 @@ test('the phone menu drawer in Arabic looks as approved (opens from the right)',
     await openMenu();
     await expect(page.getByRole('button', { name: 'إغلاق القائمة' })).toBeVisible();
 
-    await expect(page).toHaveScreenshot('menu-open-ar-light.png');
+    await expect(page).toHaveScreenshot('menu-open-ar-light.png', BEHIND_BACKDROP);
 });
 
 test('the sidebar with many pages looks as approved', async ({ page, loginAs, openMenu }) => {

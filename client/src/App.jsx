@@ -15,6 +15,7 @@ const App = () => {
         showPassword: t('ui.showPassword'),
         hidePassword: t('ui.hidePassword'),
         emptyTable: t('ui.emptyTable'),
+        noOptions: t('ui.noOptions'),
         formatNumber,
         pagination: {
             label: t('ui.pagination.label'),

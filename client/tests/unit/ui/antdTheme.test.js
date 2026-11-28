@@ -24,6 +24,28 @@ describe('Ant Design theme', () => {
         expect(token).not.toHaveProperty('borderRadius');
     });
 
+    test('the select looks like our inputs: their muted background and text size (rem turned into pixels)', () => {
+        html.style.setProperty('--color-surface-muted', '#F1F3F9');
+        html.style.setProperty('--font-size-md', '1rem');
+        html.style.fontSize = '16px';
+
+        expect(getAntdTheme('light').components.Select).toEqual({ selectorBg: '#F1F3F9', fontSize: 16 });
+
+        html.style.setProperty('--font-size-md', '15px');
+        expect(getAntdTheme('light').components.Select.fontSize).toBe(15);
+    });
+
+    // The select's placeholder is real text, which accessibility checks hold to the contrast of text
+    test('the select\'s placeholder has the secondary text colour', () => {
+        html.style.setProperty('--color-text-muted', '#5B6478');
+
+        expect(getAntdTheme('light').components.Select).toEqual({ colorTextPlaceholder: '#5B6478' });
+    });
+
+    test('without those variables the select keeps Ant Design\'s look', () => {
+        expect(getAntdTheme('light').components).toEqual({});
+    });
+
     test('uses Ant Design\'s dark algorithm for the dark theme', () => {
         expect(getAntdTheme('dark').algorithm).toBe(antdThemes.darkAlgorithm);
         expect(getAntdTheme('light').algorithm).toBe(antdThemes.defaultAlgorithm);

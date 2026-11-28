@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import styles from './Users.module.css';
 import { ROLES } from '@/constants/appConstants';
 import useUsers from '@/hooks/useUsers';
 import useListParams from '@/hooks/useListParams';
-import useDebouncedValue from '@/hooks/useDebouncedValue';
+import useSearchBox from '@/hooks/useSearchBox';
 import useLanguage from '@/hooks/useLanguage';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
 import { Alert, Avatar, Badge, Button, Card, Input, PaginationHandler, Select, Skeleton, Table } from '@/components/ui';
@@ -39,23 +38,17 @@ const getColumns = ({ t, formatDate }) => [
         dataIndex: 'role',
         render: (role) => <Badge tone={role === ROLES.admin ? 'primary' : 'neutral'}>{t(`roles.${role}`)}</Badge>,
     },
-    { key: 'createdAt', title: t('users.joined'), dataIndex: 'createdAt', render: (value) => formatDate(value) },
+    // data-varies: the dates change between E2E runs, so the screenshots mask them (e2e/visual.spec.js)
+    { key: 'createdAt', title: t('users.joined'), dataIndex: 'createdAt', render: (value) => formatDate(value), onCell: () => ({ 'data-varies': '' }) },
 ];
 
 // Example list page (admins): the pagination contract end to end. Page, search and sort live in the URL
-// (useListParams), the search waits until typing stops (useDebouncedValue), every combination is cached
-// separately (useUsers), and the current page stays visible while the next one loads.
+// (useListParams), the search box sends once typing stops and follows Back and links (useSearchBox), every
+// combination is cached separately (useUsers), and the current page stays visible while the next one loads.
 const Users = () => {
     const { page, search, sort, setPage, setSearch, setSort } = useListParams({ defaultSort: '-createdAt' });
     const { t, formatDate } = useLanguage();
-    const [searchText, setSearchText] = useState(search);
-    const debouncedSearch = useDebouncedValue(searchText.trim());
-
-    useEffect(() => {
-        if (debouncedSearch !== search) {
-            setSearch(debouncedSearch);
-        }
-    }, [debouncedSearch, search, setSearch]);
+    const [searchText, setSearchText] = useSearchBox(search, setSearch);
 
     const users = useUsers({ page, limit: PAGE_SIZE, sort, search });
     const { items = [], pagination } = users.data ?? {};

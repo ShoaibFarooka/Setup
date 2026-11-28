@@ -21,9 +21,10 @@ Object.defineProperty(window, 'matchMedia', {
     }),
 });
 
-// Pages are lazy-loaded: the first test of a file waits for the page's code, which takes over the 1s default
-// when all files run at once. Only the wait gets longer; every findBy still fails if the element never appears.
-configure({ asyncUtilTimeout: 5000 });
+// Pages and Ant Design's parts are lazy-loaded: the first test of a file waits for their code, which takes over the
+// 1s default when all files run at once, and was seen over 5s on a busy machine (the pre-push hook while another
+// install ran). Only the wait gets longer; every findBy still fails if the element never appears.
+configure({ asyncUtilTimeout: 10000 });
 
 // Ant Design's tables, tabs and menus watch their size with ResizeObserver, which jsdom does not have
 globalThis.ResizeObserver ??= class {

@@ -10,6 +10,8 @@ export const DEFAULT_UI_TEXTS = {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     emptyTable: 'Nothing here yet',
+    // SearchSelect: typed text that matches no choice
+    noOptions: 'Nothing found',
     // Numbers the components show (page buttons), in the language's digits
     formatNumber: (number) => String(number),
     pagination: {

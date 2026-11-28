@@ -48,6 +48,10 @@ const start = async () => {
 
     const mongoose = require('mongoose');
     const config = require('../src/configs/app.config');
+    // The whole E2E run comes from one IP and makes more than the general limit's 1000 requests in 15 minutes, so the
+    // last tests would be refused (429) and fail at login. Raised only here, before the app reads it; production and
+    // the login and password-reset limits stay as they are, so their tests still mean something.
+    config.rateLimit.max = 10000;
     const connectDB = require('../src/database/connection');
     const userService = require('../src/services/user.service');
     const logger = require('../src/utils/logger.util');
@@ -68,9 +72,14 @@ const start = async () => {
     const User = require('../src/models/user.model');
     const { hashPassword } = require('../src/utils/auth.util');
     const password = await hashPassword('E2e-Sample-Pass-1');
+    // Fixed dates (midday UTC, the same day in every time zone): the lists show them, and a date that changes with
+    // the day the tests run changes the screenshots (a masked cell still sets its column's width). The accounts are
+    // the oldest, the samples one day apart and newer, so "Newest first" starts with Sample User 23.
+    await User.collection.updateMany({}, { $set: { createdAt: new Date('2026-01-01T12:00:00Z') } });
     await User.insertMany(Array.from({ length: 23 }, (_, i) => {
         const n = String(i + 1).padStart(2, '0');
-        return { name: `Sample User ${n}`, username: `sample-${n}`, email: `sample-${n}@example.com`, password, role: 'user' };
+        const createdAt = new Date(Date.UTC(2026, 0, 2 + i, 12));
+        return { name: `Sample User ${n}`, username: `sample-${n}`, email: `sample-${n}@example.com`, password, role: 'user', createdAt };
     }));
 
     const server = app.listen(config.port, config.host, (error) => {

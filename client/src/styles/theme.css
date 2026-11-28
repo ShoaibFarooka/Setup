@@ -43,7 +43,7 @@
     /* ---- Status (text/icon colour + soft background) ---- */
     --color-success: #15803D;
     --color-success-soft: #DCFCE7;
-    --color-warning: #A16207;
+    --color-warning: #854D0E;          /* 6.15:1 on --color-warning-soft (#A16207 was 4.42, under WCAG AA) */
     --color-warning-soft: #FEF3C7;
     --color-danger: #B91C1C;
     --color-danger-hover: #991B1B;

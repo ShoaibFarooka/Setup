@@ -1,7 +1,5 @@
 import { api } from '@/lib/axiosInstance';
-
-// ?search= with nothing in it would still be validated by the server; leave empty values out of the URL
-const withoutEmpty = (params = {}) => Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined));
+import { withoutEmpty } from '@/utils/listUtils';
 
 // Server routes /api/users/* (server/src/routes/user.routes.js)
 export const userService = {

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { api, refreshSession } from '@/lib/axiosInstance';
+import { api, refreshSession, restoreSession } from '@/lib/axiosInstance';
 import { ApiError } from '@/lib/apiError';
 import { session } from '@/lib/session';
 import { server } from '../../mocks/server';
@@ -101,5 +101,72 @@ describe('api client', () => {
 
         await expect(refreshSession()).resolves.toBe('restored-token');
         expect(session.getState()).toMatchObject({ status: 'authenticated', accessToken: 'restored-token' });
+    });
+
+    // A refresh that fails for a reason other than the login itself (the server restarting, its database away, a
+    // rate limit) says nothing about the login: the session stays, and only this request fails
+    test.each([
+        ['cannot be reached', () => HttpResponse.error(), 0],
+        ['answers 503', () => failure(503, 'Database unavailable'), 503],
+        ['answers 429', () => failure(429, 'Too many requests'), 429],
+    ])('a refresh whose server %s keeps the session', async (_, answer, status) => {
+        server.use(
+            http.get(`${API}/api/things`, () => failure(401, 'Invalid or missing token!')),
+            http.post(`${API}/api/auth/refresh-token`, answer),
+        );
+        session.start('expired-token');
+
+        await expect(api.get('/api/things')).rejects.toMatchObject({ status });
+        expect(session.getState()).toMatchObject({ status: 'authenticated', accessToken: 'expired-token' });
+    });
+
+    test('on a page load, a server that cannot be reached is reported, not taken for a logout', async () => {
+        server.use(http.post(`${API}/api/auth/refresh-token`, () => HttpResponse.error()));
+
+        await expect(refreshSession()).rejects.toMatchObject({ status: 0 });
+        expect(session.getState()).toMatchObject({ status: 'unreachable', error: expect.objectContaining({ status: 0 }) });
+    });
+
+    test('a refresh the server refuses with 403 ends the session too', async () => {
+        server.use(http.post(`${API}/api/auth/refresh-token`, () => failure(403, 'Not allowed')));
+        session.start('expired-token');
+
+        await expect(refreshSession()).rejects.toMatchObject({ status: 403 });
+        expect(session.getState().status).toBe('anonymous');
+    });
+
+    test('restoreSession checks again: back to checking, then the outcome, and never throws', async () => {
+        session.unreachable({ status: 0 });
+        server.use(http.post(`${API}/api/auth/refresh-token`, () => success({ token: 'restored-token' })));
+
+        const restoring = restoreSession();
+        expect(session.getState().status).toBe('checking');
+        await restoring;
+        expect(session.getState()).toMatchObject({ status: 'authenticated', accessToken: 'restored-token' });
+
+        server.use(http.post(`${API}/api/auth/refresh-token`, () => failure(401, 'Invalid refresh token!')));
+        await expect(restoreSession()).resolves.toBeUndefined();
+        expect(session.getState().status).toBe('anonymous');
+    });
+
+    // All tabs share one refresh cookie, which the server replaces on every refresh: two tabs refreshing at the same
+    // moment would send the same cookie. A browser lock makes them take turns, so the second sends the new cookie.
+    test('tabs take turns: each refresh runs inside a browser-wide lock', async () => {
+        const order = [];
+        const request = vi.fn(async (name, callback) => {
+            order.push(`lock ${name}`);
+            const result = await callback();
+            order.push('unlock');
+            return result;
+        });
+        vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+        server.use(http.post(`${API}/api/auth/refresh-token`, () => {
+            order.push('refresh');
+            return success({ token: 'locked-token' });
+        }));
+
+        await expect(refreshSession()).resolves.toBe('locked-token');
+        expect(order).toEqual(['lock session-refresh', 'refresh', 'unlock']);
+        vi.unstubAllGlobals();
     });
 });

@@ -6,9 +6,11 @@
     animation: fadeIn var(--duration-base) var(--easing-out) both;
 }
 
-/* Rises into place: pages, panels, cards */
+/* Rises into place: pages, panels, cards. backwards, not both: a finished animation that keeps its transform keeps
+   the whole page on its own layer, which Chromium sometimes leaves out of a screenshot (a blank page in a tall
+   phone screenshot); the keyframes only set the start, so the end looks the same either way */
 .fadeUp {
-    animation: fadeUp var(--duration-slow) var(--easing-out) both;
+    animation: fadeUp var(--duration-slow) var(--easing-out) backwards;
 }
 
 /* Grows into place: popovers, badges that appear */

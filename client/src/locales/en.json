@@ -164,6 +164,7 @@
         "showPassword": "Show password",
         "hidePassword": "Hide password",
         "emptyTable": "Nothing here yet",
+    "noOptions": "Nothing found",
         "pagination": {
             "label": "Pagination",
             "summary": "Showing {count} / {total} (Page {page} of {pages})",

@@ -9,3 +9,6 @@ export const appConfig = {
     // The server's address, e.g. http://localhost:5000
     apiUrl,
 };
+
+// VITE_UI_KIT (the E2E build's UI kit page) is read in router/RouteConfig.jsx itself: a build-time switch that must
+// remove code, which the bundler can only do when it sees the check where the code is (client CLAUDE.md, "Config")

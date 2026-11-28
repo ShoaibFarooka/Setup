@@ -27,7 +27,7 @@ Express 5 + MongoDB (Mongoose) API boilerplate with authentication, multi-device
 
 ## Requirements
 
-- **Node.js 20.19 or newer**, required by Mongoose 9 (`.nvmrc` pins 24; run `nvm use` if you use nvm).
+- **Node.js 22.12 or newer**, required by Puppeteer 25 (Mongoose 9 needs 20.19; `.nvmrc` pins 24; run `nvm use` if you use nvm).
 - **MongoDB**, local or hosted (e.g. Atlas). Not needed to run the tests.
 
 ## Getting started
@@ -57,15 +57,17 @@ npm run dev    # starts the server with auto-reload on http://127.0.0.1:5000
 
 Check it is running: `GET http://127.0.0.1:5000/api/health`.
 
+Four packages run a script at `npm install`, approved by name in `package.json` (`allowScripts`, npm 11): `bcrypt` (its native module), `mongodb-memory-server` (the test database), `puppeteer` (its Chrome, for PDFs) and `@parcel/watcher` (Jest's file watcher). npm warns about any other package that wants to run one; approve it only after checking why it needs to (`npm approve-scripts <name> --no-allow-scripts-pin`), or deny it (`npm deny-scripts <name>`).
+
 The server starts even when the database is not reachable yet: it keeps retrying in the background and answers `503` meanwhile.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start with auto-reload (nodemon) |
+| `npm run dev` | Start with auto-reload (nodemon; changes in `tests/` do not restart it) |
 | `npm start` | Start (production) |
-| `npm run seed` | Create the admin account from the `ADMIN_*` variables |
+| `npm run seed` | Create the admin account from the `ADMIN_*` variables (closes its own connection quietly when done) |
 | `npm run e2e:server` | The API for the client's end-to-end tests: in-memory database, test accounts, port 5100 (the client's `npm run e2e` starts it) |
 | `npm test` | Run all tests |
 | `npm run test:watch` | Re-run affected tests on every save |
@@ -203,16 +205,18 @@ router.get('/', validateQuery(schemas.listSchema), controller.list);            
 Every list endpoint is paginated (the contract is in `../CLAUDE.md`): `?page=1&limit=20&sort=-createdAt&search=text` → `data: { items, pagination: { page, limit, totalItems, totalPages } }`. Never return all documents of a collection.
 
 ```js
-// validations: the allowed sorts (indexed fields only) and the default
-const listProductsQuery = paginationQuery({ sort: ['name', '-name', 'createdAt', '-createdAt'], defaultSort: '-createdAt' });
+// validations: the allowed sorts (indexed fields only) and the default; filters of this list added with .shape()
+const listProductsQuery = paginationQuery({ sort: ['name', '-name', 'createdAt', '-createdAt'], defaultSort: '-createdAt' })
+    .shape({ category: yup.string().oneOf(CATEGORIES, 'validation.categoryInvalid') });   // ?category=books; left out = all; the message is a key in src/locales
 
 // route
 router.get('/', authenticateRequest, validateQuery(listProductsQuery), productController.list);
 
 // repository: paginate() reads lean, counts in parallel, sorts with _id as a tie-breaker (stable pages)
-const listProducts = ({ search, page, limit, sort }) => paginate(Product, {
-    filter: searchFilter(search, ['name', 'sku']),   // escaped, case-insensitive "contains"
-    projection: { name: 1, price: 1, createdAt: 1 },
+const listProducts = ({ search, category, page, limit, sort }) => paginate(Product, {
+    filter: { ...searchFilter(search, ['name', 'sku']), ...(category && { category }) },   // escaped, case-insensitive "contains"
+    projection: { name: 1, price: 1, supplier: 1, createdAt: 1 },
+    populate: { path: 'supplier', select: 'name' },   // optional: referenced documents, only the fields needed
     page, limit, sort,
 });
 ```
@@ -221,7 +225,7 @@ const listProducts = ({ search, page, limit, sort }) => paginate(Product, {
 - A page after the last one is `items: []`, not a `404`.
 - Every field you sort or filter by needs an index in the model (`schema.index({ createdAt: -1, _id: -1 })`), including `_id` as the tie-breaker.
 - `searchFilter` uses a regular expression, which is fine for small and medium collections. For large ones (hundreds of thousands of documents), use a MongoDB text index or Atlas Search instead.
-- The example is `GET /api/users` (`user.validation.js`, `user.repository.js`, `tests/integration/users-list.test.js`).
+- `paginate` itself is tested in `tests/integration/pagination.test.js`, extra filters in `tests/unit/validations/common.validation.test.js`. The working example is `GET /api/users` (`user.validation.js`, `user.repository.js`, `tests/integration/users-list.test.js`); a project usually removes it (root README, "Starting a new project", step 5).
 
 ### Database queries
 
@@ -286,9 +290,10 @@ res.type('application/pdf').attachment('users.pdf').send(pdf);
 
 - Normal CSS works (it is Chrome). **Nothing is loaded from the network or the disk** and JavaScript is off, so data printed into a template can never make the server fetch an address: put images and fonts in as `data:` URLs.
 - One browser is started on the first PDF and reused (about a second to start); each PDF gets its own tab, closed afterwards. `closePdfBrowser()` ends it on shutdown (`index.js`).
+- **Tests that print PDFs** (a unit test of a PDF service, or an integration test of a route that answers one) call `closePdfBrowser()` in `afterAll`, as `tests/unit/services/pdf.service.test.js` does: the shared browser otherwise stays open and Jest does not exit until its timeout.
 - `npm install` downloads Puppeteer's Chrome (several hundred MB, into `~/.cache/puppeteer`). On a Linux server or in a container, Chrome needs its system libraries (see Puppeteer's [troubleshooting](https://pptr.dev/troubleshooting)); never turn off Chrome's sandbox (`--no-sandbox`) without a container that isolates it.
-- Puppeteer stays on version 24: version 25 is published as ES modules only, which Jest cannot load without an experimental Node flag.
-- **Known `npm audit` findings (accepted):** Puppeteer 24's own dependencies report "high" advisories: `extract-zip` (path traversal when unzipping), `basic-ftp` via `proxy-agent` (crashes on malicious FTP listings) and `zod` via `chromium-bidi` (memory on huge inputs). None of them handles data from API requests: the first two run only while Puppeteer downloads Chrome (from Google, at `npm install`), and `chromium-bidi` only for the WebDriver BiDi protocol, which `renderPdf` does not use. The fix is Puppeteer 25 or newer: upgrade when Jest can load it without the flag, or earlier if a project needs it (then load it with `await import('puppeteer')` and run Jest with `--experimental-vm-modules`). Any new audit finding outside this list is not accepted by this note.
+- Puppeteer 25 is published as ES modules only. Node 22.12+ loads it with `require` (the server needs nothing special); Jest only with Node's `--experimental-vm-modules`, which `npm test` passes (see "Testing").
+- **`npm audit`:** no findings are accepted; `npm audit` should report none. Two development tools are pinned up through `overrides` in `package.json`: `glob` (14.0.2+) and `minimatch` (11.0.1+), because Jest 30 and nodemon 3 still ask for versions with moderate advisories (a cancelled glob search that keeps reading folders; a slow pattern match). Neither runs in production. Remove an override once Jest and nodemon ask for a fixed version themselves (`npm ls glob minimatch` shows who asks for what).
 
 ### Languages
 
@@ -367,7 +372,7 @@ Protect routes with `authenticateRequest`, and restrict by role with `verifyRole
 | `GET` | `/` | | Server status |
 | `GET` | `/api/health` | | `200` when the database is connected, `503` otherwise (not rate limited) |
 | `POST` | `/api/auth/login` | | Body: `{ identifier, password }` (identifier = email or username). Returns the access token, sets the refresh cookie |
-| `POST` | `/api/auth/refresh-token` | refresh cookie | New access token; the refresh token is replaced |
+| `POST` | `/api/auth/refresh-token` | refresh cookie | New access token; the refresh token is replaced (only while it is still the session's: of two refreshes with the same token at once, one gets `401`) |
 | `POST` | `/api/auth/logout` | refresh cookie | Ends this device's session |
 | `POST` | `/api/auth/logout-all` | access token | Ends the sessions of every device |
 | `POST` | `/api/auth/forgot-password` | | Body: `{ email }`. Emails a reset link when the account exists; the answer is the same either way. `500` when email is not configured |
@@ -430,7 +435,10 @@ npm test
 npm test -- tests/unit                       # only unit tests
 npm test -- tests/integration/auth.test.js   # one file
 npm test -- -t "wrong password"              # tests whose name contains this text
+npm test -- --findRelatedTests src/services/auth.service.js   # the tests that load a changed file
 ```
+
+- `npm test` starts Jest with Node's `--experimental-vm-modules`: Puppeteer (the PDFs) is an ES module only, and Jest loads those only with it. Plain Node loads it without (the server itself needs nothing), so always run tests through `npm test` (`npm test -- <args>`), not `npx jest`.
 
 - No MongoDB or `.env` needed: integration tests start a temporary in-memory MongoDB (`tests/helpers/db.js`), and `tests/setup/env.js` provides the variables. Tests never read `server/.env` (dotenv is replaced in that setup file), so results do not depend on your local settings, such as `EMAIL_ENABLED=true`. The first run on a machine downloads the MongoDB binary once.
 - Logs are silent during tests; run `LOG_LEVEL=debug npm test` to see them while debugging. The logger's methods are spied on before every test (`tests/setup/spy-logger.js`), so tests can check what was logged: `expect(logger.error).toHaveBeenCalledWith({ err }, 'Seeding failed')`.
@@ -439,7 +447,7 @@ npm test -- -t "wrong password"              # tests whose name contains this te
 - Changing a config value for one test file: change it on the `config` object **before** requiring the app (see `tests/integration/rate-limit.test.js`).
 - **No leftovers:** a normal run deletes its in-memory databases. A cancelled or crashed run cannot, so before every run `tests/setup/global-setup.js` deletes `mongo-mem-*` folders in the system temp folder that are older than a day and not in use (`tests/helpers/stale-mongo-dirs.js`). Leftovers never pile up.
 
-**End-to-end server** (`npm run e2e:server`, `scripts/e2e-server.js`): the API the client's Playwright tests run against. It starts an in-memory MongoDB, creates the accounts in `scripts/e2e-accounts.json` (they exist only in that temporary database, so they are safe to commit), sets its own variables (it does not use `.env`) and listens on port 5100, allowing the E2E client on `http://localhost:5300`. Its database lives in one fixed temp folder (`e2e-mongo-db`) that is emptied at every start, because Playwright may end the process without letting it clean up. Run it from `server/`, where the MongoDB download is cached.
+**End-to-end server** (`npm run e2e:server`, `scripts/e2e-server.js`): the API the client's Playwright tests run against. It starts an in-memory MongoDB, creates the accounts in `scripts/e2e-accounts.json` (they exist only in that temporary database, so they are safe to commit), sets its own variables (it does not use `.env`) and listens on port 5100, allowing the E2E client on `http://localhost:5300`. Its database lives in one fixed temp folder (`e2e-mongo-db`) that is emptied at every start, because Playwright may end the process without letting it clean up. Run it from `server/`, where the MongoDB download is cached. The whole E2E run comes from one IP, so it raises only the general rate limit (10,000 requests per 15 minutes instead of 1,000, or the last tests would get `429`); the login and password-reset limits stay as in production. A new limiter that the E2E tests reach often is raised there the same way.
 
 **Known workaround** (only in tests): `tests/helpers/db.js` passes `runtimeAdapters: { os }` to `mongoose.connect`. MongoDB driver 7.6+ loads `os` with a dynamic `import()` that fails inside Jest and breaks the connection handshake. Remove it once the driver ships the fix (NODE-7832).
 
@@ -461,7 +469,7 @@ For fixes on save in VS Code, install the **ESLint** extension (and **EditorConf
 - **HTTPS is required**, otherwise the browser will not store the refresh cookie.
 - `SameSite=Strict` means the client and API must be on the **same site** (e.g. `app.example.com` and `api.example.com` are fine; `example.com` and `example-api.net` are not).
 - `CORS_ORIGINS=https://your-frontend-domain` (no other origin is allowed in production by default).
-- `CLIENT_URL=https://your-frontend-domain` when email is enabled (reset links point there).
+- `CLIENT_URL=https://your-frontend-domain` when email is enabled (reset links point there). If your project prints links to the client anywhere else (QR codes, PDFs), make it required in production in `app.config.js`, so a missing one stops the server at start instead of printing `undefined/...` links.
 - `TRUST_PROXY=1` (or the number of proxies) when running behind Nginx, a load balancer or a hosting platform, so rate limits apply per visitor and the server knows requests arrived over HTTPS (needed for the CORS same-origin check and `req.protocol`).
 - Generate new secrets for production; never reuse development ones.
 - `HOST=0.0.0.0` if the server must be reachable from outside the machine or container.

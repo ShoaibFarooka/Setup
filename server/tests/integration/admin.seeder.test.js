@@ -1,7 +1,6 @@
-// The seeder connects and disconnects by itself; here the in-memory database is used instead
+// The seeder connects and disconnects by itself (both mocked here); the in-memory database is used instead
 jest.mock('../../src/database/connection');
 
-const mongoose = require('mongoose');
 const db = require('../helpers/db');
 const config = require('../../src/configs/app.config');
 const User = require('../../src/models/user.model');
@@ -11,8 +10,6 @@ const { loginAs } = require('../helpers/auth.helper');
 beforeAll(db.connect);
 beforeEach(() => {
     config.admin = { name: 'Admin', username: 'admin', email: 'admin@example.com', password: 'Admin123!' };
-    // Keeps the in-memory database connected for the next test
-    jest.spyOn(mongoose, 'disconnect').mockResolvedValue();
 });
 afterEach(async () => {
     jest.restoreAllMocks();

@@ -56,7 +56,8 @@ const refreshToken = async (refreshToken) => {
         throwError('auth.refreshTokenInvalid', 401);
     }
 
-    const session = await sessionRepository.findSessionByTokenHash(authUtils.hashToken(refreshToken));
+    const tokenHash = authUtils.hashToken(refreshToken);
+    const session = await sessionRepository.findSessionByTokenHash(tokenHash);
     if (!session || session.user.toString() !== payload.id) {
         throwError('auth.refreshTokenInvalid', 401);
     }
@@ -68,12 +69,17 @@ const refreshToken = async (refreshToken) => {
         throwError('auth.refreshTokenInvalid', 401);
     }
 
-    // Rotate: the old refresh token stops working as soon as the new one is issued
+    // Rotate: the old refresh token stops working as soon as the new one is issued. Only while it is still the
+    // session's token: another refresh with the same token may have replaced it meanwhile (two tabs at once), and
+    // handing out a second new token would leave one of the two that no longer works.
     const { accessToken: newAccessToken, refreshToken: newRefreshToken } = createTokens(user);
-    await sessionRepository.updateSessionById(session._id, {
+    const rotated = await sessionRepository.rotateSessionToken(session._id, tokenHash, {
         tokenHash: authUtils.hashToken(newRefreshToken),
         expiresAt: authUtils.getTokenExpiry(newRefreshToken),
     });
+    if (!rotated) {
+        throwError('auth.refreshTokenInvalid', 401);
+    }
 
     return { newAccessToken, newRefreshToken };
 };

@@ -50,7 +50,8 @@ export default defineConfig({
             command: 'npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port 5300 --strictPort',
             url: CLIENT,
             reuseExistingServer: !process.env.CI,
-            env: { VITE_BASE_URL: API },
+            // VITE_UI_KIT: the UI kit page (/ui-kit), checked by axe, screenshots and e2e/ui-kit.spec.js
+            env: { VITE_BASE_URL: API, VITE_UI_KIT: 'true' },
             timeout: 120 * 1000,
         },
     ],

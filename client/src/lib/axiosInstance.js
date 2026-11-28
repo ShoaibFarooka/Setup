@@ -26,20 +26,34 @@ client.interceptors.request.use((request) => {
 });
 
 // Only one refresh at a time: the server replaces the refresh token on every refresh, so a second refresh
-// sent with the old cookie would fail and log the user out
+// sent with the old cookie would fail and log the user out. In this tab: one shared request (refreshing). Across
+// tabs (they share the cookie): a browser lock, so a second tab waits and then sends the new cookie. Browsers
+// without the Locks API refresh without it.
 let refreshing = null;
+const inTurn = (refresh) => (globalThis.navigator?.locks?.request ? navigator.locks.request('session-refresh', refresh) : refresh());
 
-// New access token from the refresh token cookie. Ends the session when that fails.
+// The server refused the login itself (401: no valid refresh token; 403: not allowed). Any other failure (the server
+// restarting or busy, its database away, a rate limit) says nothing about the login.
+const refusesLogin = (error) => error.status === 401 || error.status === 403;
+
+// New access token from the refresh token cookie. A refused login ends the session. Another failure keeps a running
+// session (only the request that needed the refresh fails), and while restoring after a page load it is reported
+// ('unreachable', with "Try again") instead of being taken for a logout.
 export const refreshSession = () => {
-    refreshing ??= client.post('/api/auth/refresh-token', null, { skipAuth: true, skipRefresh: true })
+    refreshing ??= inTurn(() => client.post('/api/auth/refresh-token', null, { skipAuth: true, skipRefresh: true }))
         .then((response) => {
             const { token } = response.data.data;
             session.start(token);
             return token;
         })
         .catch((error) => {
-            session.end();
-            throw toApiError(error);
+            const apiError = toApiError(error);
+            if (refusesLogin(apiError)) {
+                session.end();
+            } else if (session.getState().status === 'checking') {
+                session.unreachable(apiError);
+            }
+            throw apiError;
         })
         .finally(() => {
             refreshing = null;
@@ -48,10 +62,26 @@ export const refreshSession = () => {
     return refreshing;
 };
 
+// After a page load, and "Try again" when the server could not answer: the session from the refresh cookie
+export const restoreSession = () => {
+    session.check();
+    return refreshSession().catch(() => {});
+};
+
 // An expired access token (401) is refreshed once and the request sent again.
 // Every failure leaves here as an ApiError.
 client.interceptors.response.use(undefined, async (error) => {
     const request = error.config;
+
+    // A file request (api.file) gets its error body as a Blob too: read the server's JSON out of it, so the failure
+    // carries its message and field errors like any other
+    if (typeof Blob !== 'undefined' && error.response?.data instanceof Blob) {
+        try {
+            error.response.data = JSON.parse(await error.response.data.text());
+        } catch {
+            error.response.data = null;
+        }
+    }
 
     if (error.response?.status === 401 && request && !request.skipRefresh && !request.retried) {
         request.retried = true;
@@ -78,4 +108,9 @@ export const api = {
     put: (url, body, options) => client.put(url, body, options).then(unwrap),
     patch: (url, body, options) => client.patch(url, body, options).then(unwrap),
     delete: (url, options) => client.delete(url, options).then(unwrap),
+    // A file the server sends itself (a PDF, a CSV) instead of the JSON body -> a Blob. Failures are ApiErrors like
+    // any other request. The browser hides Content-Disposition from other origins unless the server's CORS exposes
+    // it, so callers name the file themselves (saveFile(blob, name) in utils/fileUtils.js).
+    file: (method, url, body, options) => client.request({ method, url, data: body, responseType: 'blob', ...options })
+        .then((response) => response.data),
 };

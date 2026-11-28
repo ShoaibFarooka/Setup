@@ -3,12 +3,15 @@ import { useSearchParams } from 'react-router-dom';
 // The page, search and sort of a list page, kept in the URL (?page=2&search=ada&sort=name): reloading, the back
 // button and sharing a link all show the same list. Changing the search or the sort goes back to page 1.
 // Values that equal the default are left out of the URL, so a fresh list has a clean address.
-const useListParams = ({ defaultSort = '' } = {}) => {
+// filters: the names of the list's own filters (['status', 'role']); each is '' (all) until chosen, and choosing one
+// goes back to page 1, like a new search.
+const useListParams = ({ defaultSort = '', filters: filterNames = [] } = {}) => {
     const [searchParams, setSearchParams] = useSearchParams();
 
     const page = Math.max(1, Number.parseInt(searchParams.get('page'), 10) || 1);
     const search = searchParams.get('search') ?? '';
     const sort = searchParams.get('sort') || defaultSort;
+    const filters = Object.fromEntries(filterNames.map((name) => [name, searchParams.get(name) ?? '']));
 
     // replace: no new browser history entry (typing a search would otherwise add one per pause)
     const update = (changes, { replace = false } = {}) => {
@@ -26,11 +29,16 @@ const useListParams = ({ defaultSort = '' } = {}) => {
         }, { replace });
     };
 
-    // Page and sort changes are history steps (the back button returns to the previous page); search is not
+    // Page, sort and filter changes are history steps (the back button returns to the previous page); search is not
     return {
         page,
         search,
         sort,
+        filters,
+        setFilter: (name, value) => update({ [name]: value, page: 1 }),
+        // Several at once ("Clear filters"): one change of the address. Calling setFilter once per filter would lose
+        // all but the last, since each call starts from the same address.
+        setFilters: (changes) => update({ ...changes, page: 1 }),
         setPage: (value) => update({ page: value }),
         setSearch: (value) => update({ search: value, page: 1 }, { replace: true }),
         setSort: (value) => update({ sort: value, page: 1 }),

@@ -51,7 +51,7 @@ The server must allow this address in its `CORS_ORIGINS` (`http://localhost:5200
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start the dev server with hot reload on port 5200 |
+| `npm run dev` | Start the dev server with hot reload on port 5200 (stops with an error when the port is taken: the server's CORS allows only that address) |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Run all tests once |
@@ -67,6 +67,7 @@ The server must allow this address in its `CORS_ORIGINS` (`http://localhost:5200
 | Variable | Required | Notes |
 |---|---|---|
 | `VITE_BASE_URL` | ✔ | The server's address, e.g. `http://localhost:5000` (no trailing slash) |
+| `VITE_UI_KIT` | | `true` adds the UI kit page (`/ui-kit`, every ui component in each tone and state). Set only by the E2E build (`playwright.config.js`); a normal build leaves the page out |
 
 Only `src/config/appConfig.js` reads `import.meta.env`; everything else imports `appConfig`. The app stops at startup with a clear message when a required variable is missing.
 
@@ -137,6 +138,7 @@ The server answers every request in the same shape, and the client handles it in
 | `{ success: true, message, data }` | the `data` (e.g. `userService.getMe()` resolves to the user) |
 | `{ success: false, message, errors?, data? }` | a thrown **`ApiError`** |
 | no answer (server down, no network) | a thrown `ApiError` with `status: 0` |
+| a file (a PDF, a CSV), asked for with `api.file(method, url, body)` | a `Blob`; its failures are `ApiError`s like any other (the error body, a Blob too, is read as JSON). Save it with `saveFile(blob, name)` (`utils/fileUtils.js`): the browser hides `Content-Disposition` from other origins, so the client names the file |
 
 `ApiError` (`lib/apiError.js`) always has:
 
@@ -170,8 +172,9 @@ There is no Redux: server data does not belong in a global store, and the rest i
 
 - **Access token:** kept **in memory only** (`lib/session.js`), never in localStorage or a cookie scripts can read, so an injected script cannot steal it. Sent as `Authorization: Bearer ...` by the axios instance.
 - **Refresh token:** an httpOnly cookie set by the server, invisible to JavaScript.
-- **Page load:** the access token is gone after a reload, so `AuthProvider` calls `/api/auth/refresh-token` once. A valid cookie restores the session; otherwise the visitor sees the login page. Meanwhile protected pages show a loader (`status: 'checking'`).
-- **Expired access token:** a request answered with 401 triggers one refresh, then is sent again. Requests failing at the same time share that refresh (the server replaces the refresh token on every refresh, so a second one would fail). If refreshing fails, the session ends and the login page opens.
+- **Page load:** the access token is gone after a reload, so `AuthProvider` calls `/api/auth/refresh-token` once (`restoreSession`). A valid cookie restores the session; a refused one (401 or 403) shows the login page. Meanwhile protected pages show a loader (`status: 'checking'`). When the server cannot answer (not reachable, 5xx, 429), the login may well be valid: protected pages show the connection message with Try again (`status: 'unreachable'`), never the login page.
+- **Expired access token:** a request answered with 401 triggers one refresh, then is sent again. Requests failing at the same time share that refresh, and **tabs take turns** (a browser lock, `navigator.locks`): the server replaces the refresh token on every refresh, so a second refresh with the old cookie would fail. Only a refused refresh (401 or 403) ends the session and opens the login page; one that fails otherwise keeps the session, and only the request that needed it fails.
+- **Cached data:** when a session ends, `AuthProvider` clears the TanStack Query cache, so the next user never sees the previous user's data. A visitor's first session check ending without a session clears nothing, so a page open to everyone can load its data meanwhile.
 - **Logout:** `useLogout()` → `logout.mutate()` (this device) or `logout.mutate({ allDevices: true })` (every device). This device is logged out even if the server call fails. On every logout the TanStack Query cache is cleared, so the next user never sees the previous user's data.
 - **Forgot password:** "Forgot password?" on the login page opens `/forgot-password` (`useForgotPassword`), which asks the server to email a reset link and then always shows the same "Check your email" message (it never says whether the account exists). The link opens `/reset-password?token=...` (`useResetPassword`): the new password twice (`resetPasswordSchema`, the confirmation never leaves the browser), then the server ends every session of the account, the session in this browser ends too, and the login page opens. An invalid, used or expired link shows why, with "Request a new link". `/reset-password` is open to everyone (neither `protected` nor `guestOnly`), so the emailed link works in a browser where someone is logged in.
 
@@ -306,17 +309,55 @@ The dashboard is the example: its heading and "Getting started" card render at o
 
 Every list follows the pagination contract in `../CLAUDE.md`: the client sends `?page=1&limit=20&sort=-createdAt&search=text`, the server answers `data: { items, pagination: { page, limit, totalItems, totalPages } }`.
 
-**The working example is the admin Users page** (`/users`, admins only): copy it for a new list.
+**The recipe** (here for products with a category filter; the server side is in the server README, "Lists and pagination"):
 
-| Piece | File | What it does |
-|---|---|---|
-| Service | `userService.list(params)` | `GET /api/users` with the parameters (empty ones left out of the URL) |
-| Query key | `queryKeys.users.list(params)` | each page / search / sort is cached on its own |
-| Hook | `hooks/useUsers.js` | `useQuery` with `placeholderData: keepPreviousData`: the current page stays on screen while the next one loads (`isPlaceholderData` is then true) |
-| URL state | `hooks/useListParams.js` | page, search and sort live in the address (`?page=2&search=ada&sort=name`), so reload, back button and shared links show the same list. A new search or sort goes back to page 1; page and sort changes are history steps, typing a search is not |
-| Search | `hooks/useDebouncedValue.js` | the request waits until typing stops (300ms): one request per word, not per letter |
-| Page | `pages/users/Users/Users.jsx` | search box, sort, `Table`, `PaginationHandler`, and every state: `Skeleton` on the first load, the table dimmed while the next page loads, `EmptyState` text when nothing matches, an `Alert` with **Try again** on errors |
-| Tests | `tests/integration/users.test.jsx`, `e2e/users.spec.js` | paging, search (and that it sends one request), sort, the address, errors, other roles |
+```js
+// services/productService.js: empty values are left out of the address
+list: (params) => api.get('/api/products', { params: withoutEmpty(params) }),   // withoutEmpty: utils/listUtils.js
+
+// hooks/queryKeys.js: every parameter in the key, so each page / search / sort / filter is cached on its own
+products: { all: ['products'], list: (params) => ['products', 'list', params] },
+
+// hooks/useProducts.js: the current page stays on screen while the next one loads (isPlaceholderData is then true)
+const useProducts = (params) => useQuery({
+    queryKey: queryKeys.products.list(params),
+    queryFn: () => productService.list(params),
+    placeholderData: keepPreviousData,
+});
+
+// pages/products/Products/Products.jsx
+const { page, search, sort, filters, setPage, setSearch, setSort, setFilter, setFilters } =
+    useListParams({ defaultSort: '-createdAt', filters: ['category'] });   // all of it lives in the address
+const [searchText, setSearchText] = useSearchBox(search, setSearch);       // sends once typing pauses
+const products = useProducts({ page, limit: 20, sort, search, ...filters });
+const { t } = useLanguage();   // every visible text is a key in src/locales/en.json and ar.json
+const { items = [], pagination } = products.data ?? {};
+
+<Input type="search" aria-label={t('products.search')} value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+<Select aria-label={t('products.category')} options={categoryOptions(t)} placeholder={t('products.allCategories')}
+    value={filters.category} onChange={(event) => setFilter('category', event.target.value)} />
+<Select aria-label={t('list.sort')} options={sortOptions(t)} value={sort} onChange={(event) => setSort(event.target.value)} />
+<Button variant="secondary" onClick={() => setFilters({ category: '' })}>{t('list.clearFilters')}</Button>   // several filters: one call
+
+{products.isError && <Alert tone="danger" title={t('products.loadFailed')} action={<Button onClick={() => products.refetch()}>{t('common.tryAgain')}</Button>} />}
+{products.isPending ? <Skeleton lines={6} /> : (
+    <>
+        <Table label={t('products.title')} columns={columns} data={items} loading={products.isPlaceholderData}
+            emptyText={search ? t('products.noMatch', { search }) : t('products.empty')} />
+        {pagination.totalItems > 0 && <PaginationHandler count={items.length} totalCount={pagination.totalItems}
+            pageIndex={pagination.page} totalPages={pagination.totalPages} handlePageChange={setPage} />}
+    </>
+)}
+```
+
+| Piece | What it does |
+|---|---|
+| `hooks/useListParams.js` | page, search, sort and the list's filters live in the address (`?page=2&search=ada&category=books`), so reload, the back button and shared links show the same list. A new search, sort or filter goes back to page 1; page, sort and filter changes are history steps, typing a search is not. `setFilters({ a: '', b: '' })` changes several at once: calling `setFilter` once per filter would keep only the last change |
+| `hooks/useSearchBox.js` | the search box's text: sent (trimmed) once typing pauses for 300ms (`useDebouncedValue`), one request per word, not per letter. When the address changes by itself (Back, a link to another search), the box shows that search instead of sending its own text again |
+| `utils/listUtils.js` | `withoutEmpty(params)` for the service |
+| `components/ui/PaginationHandler` | below |
+
+**The working example** is the admin Users page (`/users`; `pages/users/Users/Users.jsx`, `hooks/useUsers.js`, `userService.list`, `tests/integration/users.test.jsx`, `e2e/users.spec.js`), with every state: `Skeleton` on the first load, the table dimmed while the next page loads, an empty message naming the search, an `Alert` with **Try again** on errors. A project usually removes it early (root README, "Starting a new project", step 5); the recipe above and the hooks' own tests (`tests/unit/hooks/listHooks.test.jsx`) do not depend on it.
 
 `components/ui/PaginationHandler` shows "Showing 20 / 28 (Page 1 of 2)" with previous / page numbers / next buttons. It only displays pages and reports clicks.
 
@@ -328,10 +369,10 @@ Every list follows the pagination contract in `../CLAUDE.md`: the client sends `
 
 1. The server pages the data; never fetch everything and page in the browser.
 2. Page, search, sort and filters live in the URL (`useListParams`), never only in component state.
-3. Search inputs are debounced (`useDebouncedValue`).
+3. Search boxes use `useSearchBox` (it waits for typing to pause, and follows Back and links).
 4. Query keys include every parameter; use `keepPreviousData`.
 5. Every state is designed: first load, loading the next page, empty (with the search in the message), error with a retry.
-6. Changing search, sort or a filter goes back to page 1.
+6. Changing search, sort or a filter goes back to page 1; clearing several filters is one `setFilters` call.
 7. Very long lists that must show many rows at once are virtualized (Ant Design `Table` has `virtual`), not rendered all at once.
 
 ## UI components
@@ -347,9 +388,9 @@ The simple components are our own (CSS Modules + theme tokens), so every project
 | Group | Components | Built on |
 |---|---|---|
 | Actions | `Button` (primary, secondary, ghost, ghostInverse for brand-coloured areas, danger, dangerOutline; sm/md/lg; `loading`), `IconButton` (icon only, `label` required), `TextLink` (a link in text: `to` for a page of the app, `href` for another site, opened safely in a new tab; primary/muted), `DropdownMenu` | own; DropdownMenu: Ant Design |
-| Forms | `FormField` (label + control + hint + error, linked for screen readers), `Input`, `PasswordInput`, `Textarea`, `Select` (native), `Checkbox`, `RadioGroup`, `Switch` | own |
+| Forms | `FormField` (label + control + hint + error, linked for screen readers), `Input`, `PasswordInput`, `Textarea`, `Select` (native, short lists), `SearchSelect` (type to find a choice: long lists, `multiple`, `onSearch` for choices from the server; loads on first use; `notFoundText`, `loadingText`), `Checkbox`, `RadioGroup`, `Switch` | own; SearchSelect: Ant Design |
 | Content | `Card` (`title`, `actions`, `padding`), `DescriptionList`, `Table`, `Tabs`, `Badge`, `Avatar`, `Divider`, `PaginationHandler` | own; Table, Tabs: Ant Design |
-| Feedback | `Alert`, `EmptyState` (empty lists, 404, errors), `Spinner`, `Skeleton`, `Tooltip`, `Modal`, `toast.success/error/warning/info()`, `confirm({ title, confirmText, danger, onConfirm })` | own; Tooltip, Modal, toast, confirm: Ant Design |
+| Feedback | `Alert`, `EmptyState` (empty lists, 404, errors, done screens; tones `neutral`, `success`, `warning`, `danger`), `Spinner`, `Skeleton`, `Tooltip`, `Modal`, `toast.success/error/warning/info()` (a success stays 5 seconds, the others 3), `confirm({ title, confirmText, danger, onConfirm })` | own; Tooltip, Modal, toast, confirm: Ant Design |
 | Setup | `UiProvider` (themes Ant Design, used once in `App.jsx`) | |
 
 Each component's file starts with a comment describing its props. Examples:
@@ -543,6 +584,8 @@ npm test -- -t "wrong credentials"            # tests whose name contains this t
 - `tests/mocks/handlers.js` is the default fake server: a visitor without a session and one valid account (`VALID_CREDENTIALS`). Its responses use `success()` / `failure()` from `tests/mocks/responses.js`, which follow the server's contract exactly.
 - `renderApp({ route })` renders the whole app at a page with fresh providers; `loggedIn()` makes the page load restore a session.
 - Change a route for one test with `server.use(http.get(..., () => failure(503, '...')))`. A request no handler answers fails the test.
+- **Files and uploads:** a route that answers a file returns `pdfFile()`; an upload handler reads the form with `readMultipart(request)` (`{ field: text, file: 'file:<name>' }`), because `request.formData()` fails on a file from the test browser (`tests/unit/lib/apiFile.test.js`). `user.upload()` drops files that do not match the input's `accept`; to test that the app refuses one, turn this off with `userEvent.setup({ applyAccept: false })` (per setup, not per call).
+- **Dialogs in jsdom:** closing animations never finish, so a closed dialog stays in the page (the test setup removes them after each test), and a second `confirm()` opened from the first gets the same title id, so it cannot be found by its accessible name: find it by its title text instead (`(await screen.findAllByText('Delete user?'))[0].closest('[role="dialog"]')`). Real browsers are fine.
 - The test browser (jsdom) runs at `http://localhost:5200` and **enforces CORS like a real browser**, so fake responses carry the server's CORS headers (`corsHeaders`) and pre-flights are answered.
 - Between tests: the session, the theme, the fake server, the query cache and Ant Design dialogs are reset (`tests/setup/setup.js`). `tests/helpers/matchMedia.js` fakes the system's light / dark setting.
 
@@ -577,12 +620,23 @@ npx playwright show-report                   # the HTML report of the last run
 
 **Emails:** the E2E server sends nothing; it writes every email to a temporary folder (`<temp>/e2e-outbox/<recipient>.json`, the newest per recipient). `clearEmail(to)` forgets the last one, `readEmail(to)` waits for the next and returns `{ to, subject, text, html }` (see `password-reset.spec.js`). A test that changes an account (password, "log out everywhere") gets its own account and runs on one project only.
 
+**The UI kit page** (`/ui-kit`, `pages/uiKit/UiKit/`) shows every ui component in each tone and state. It exists only in the E2E build (`VITE_UI_KIT=true`, set in `playwright.config.js`; a normal build leaves it out entirely), so axe checks colours no app page shows yet (`a11y.spec.js`), its screenshots catch a change to any component (`visual.spec.js`), and `ui-kit.spec.js` tests the controls that need a real browser. A new ui component, variant or tone goes on it.
+
+**Testing a SearchSelect** (Ant Design's select):
+
+- **E2E:** `choose(page, combobox, search, { text })` from `e2e/fixtures.js` picks an option and checks the field shows it, retrying a click the list ignored while it redraws (`ui-kit.spec.js` uses it). Afterwards press Escape or click elsewhere: the list can stay open over what is below. Before a screenshot, wait until no `[aria-busy="true"]` placeholder is left (shown while its code loads).
+- **Unit tests (jsdom):** Ant Design keeps a second, hidden list for screen readers whose options are named by value, so `getByRole('option', { name: 'Pakistan' })` finds the hidden one: click the visible option by its text in the newest `.ant-select-dropdown` (`tests/unit/ui/SearchSelect.test.jsx`). Enter on a highlighted option does not choose it in jsdom.
+
 **Screenshots:**
 
 - A visual test fails when a page looks different from its approved screenshot; `test-results/` then has the expected, actual and diff images.
 - After an intended change, `npm run e2e:update` saves the new ones. **Look at them before committing**: an approved screenshot is a promise that the page looks right.
 - Screenshots are stored per operating system (`-win32`, `-linux`, ...), because fonts render slightly differently. Only the Windows ones (`-win32`) are committed, so on macOS, Linux or in CI every visual test fails at first: there, run `npm run e2e:update` once and **look at every new screenshot** before committing them. In CI they are usually made inside Playwright's Docker image so they match exactly.
 - Animations are turned off and the web font is awaited, so runs are stable. Up to 20 differing pixels are allowed (a fixed count, not a percentage, so even a small new button in a corner fails the test).
+- **Figures that change while other tests run** (a dashboard's counts, which flow tests change in parallel) can never be stable against the real API: in the screenshot test, serve fixed figures for that one request (`await page.route('**/api/dashboard', (route) => route.fulfill({ json: { success: true, message: 'OK', data: FIXED } }))`), and check the real figures in a flow test instead.
+- **Values that change between runs** (dates and ids of test data) are marked by the page with `data-varies`: a table cell through its column (`onCell: () => ({ 'data-varies': '' })`, as the Users page's "Joined"), any other element directly (`<span data-varies="">`, as the dashboard's newest users). The screenshots mask marked cells and draw other marked elements invisible (`e2e/screenshot.css`; a mask would take their changing width). Never mask by position (`td:last-child`): an actions column at the end would be masked instead of the dates.
+- **Behind a dialog or the phone menu**, the page is dimmed under a backdrop, so a change there differs too little for the default colour threshold: those screenshots are compared stricter (`BEHIND_BACKDROP` in `visual.spec.js`), and a renamed app in the header behind them fails as it should.
+- **The theme's colours** are checked by `tests/unit/styles/themeContrast.test.js` (WCAG AA, both themes) for every tone on its soft background and on the page, since axe only checks what a page shows: add a new colour pairing there.
 - Assertions wait up to 10 seconds: logging in hashes the password on a real server, which takes a moment on a busy machine.
 
 **Disk:** `test-results/` and `playwright-report/` are replaced on every run (and git-ignored). The E2E server keeps its database in one fixed temp folder that every run empties. The Chromium download (in `%LOCALAPPDATA%\ms-playwright` on Windows) is shared by all projects.

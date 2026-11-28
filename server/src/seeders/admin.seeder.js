@@ -1,7 +1,6 @@
-const mongoose = require('mongoose');
-
 const config = require('../configs/app.config');
 const connectDB = require('../database/connection');
+const { disconnectDB } = require('../database/connection');
 const userRepository = require('../repositories/user.repository');
 const userService = require('../services/user.service');
 const logger = require('../utils/logger.util');
@@ -30,7 +29,8 @@ const seedAdmin = async () => {
         logger.error({ err: error }, 'Seeding failed');
         process.exitCode = 1;
     } finally {
-        await mongoose.disconnect();
+        // disconnectDB, not mongoose.disconnect: a connection the app closes itself is not logged as a lost one
+        await disconnectDB();
     }
 };
 

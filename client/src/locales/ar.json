@@ -168,6 +168,7 @@
         "showPassword": "إظهار كلمة المرور",
         "hidePassword": "إخفاء كلمة المرور",
         "emptyTable": "لا يوجد شيء هنا بعد",
+    "noOptions": "لا توجد نتائج",
         "pagination": {
             "label": "التنقل بين الصفحات",
             "summary": "عرض {count} من {total} (الصفحة {page} من {pages})",

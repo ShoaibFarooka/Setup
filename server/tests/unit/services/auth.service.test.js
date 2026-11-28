@@ -61,7 +61,7 @@ describe('auth.service refreshToken', () => {
         sessionRepository.findSessionByTokenHash.mockResolvedValue({ _id: 's1', user: '2' });
 
         await expect(authService.refreshToken(tokenFor('1'))).rejects.toMatchObject({ statusCode: 401 });
-        expect(sessionRepository.updateSessionById).not.toHaveBeenCalled();
+        expect(sessionRepository.rotateSessionToken).not.toHaveBeenCalled();
     });
 
     test('user deleted -> 401 and the session is removed', async () => {
@@ -72,17 +72,27 @@ describe('auth.service refreshToken', () => {
         expect(sessionRepository.deleteSessionById).toHaveBeenCalledWith('s1');
     });
 
-    test('valid -> new tokens with the current role, and the session is rotated', async () => {
+    test('valid -> new tokens with the current role, and the session is rotated (only while it holds this token)', async () => {
         sessionRepository.findSessionByTokenHash.mockResolvedValue({ _id: 's1', user: '1' });
+        sessionRepository.rotateSessionToken.mockResolvedValue({ _id: 's1' });
         userRepository.findUserById.mockResolvedValue({ _id: '1', email: 'a@b.com', role: 'admin' });
+        const token = tokenFor('1');
 
-        const { newAccessToken, newRefreshToken } = await authService.refreshToken(tokenFor('1'));
+        const { newAccessToken, newRefreshToken } = await authService.refreshToken(token);
 
         expect(authUtils.verifyAccessToken(newAccessToken)).toMatchObject({ id: '1', role: 'admin' });
-        expect(sessionRepository.updateSessionById).toHaveBeenCalledWith('s1', {
+        expect(sessionRepository.rotateSessionToken).toHaveBeenCalledWith('s1', authUtils.hashToken(token), {
             tokenHash: authUtils.hashToken(newRefreshToken),
             expiresAt: expect.any(Date),
         });
+    });
+
+    test('a token another refresh replaced meanwhile -> 401, no new token', async () => {
+        sessionRepository.findSessionByTokenHash.mockResolvedValue({ _id: 's1', user: '1' });
+        sessionRepository.rotateSessionToken.mockResolvedValue(null);
+        userRepository.findUserById.mockResolvedValue({ _id: '1', email: 'a@b.com', role: 'admin' });
+
+        await expect(authService.refreshToken(tokenFor('1'))).rejects.toMatchObject({ statusCode: 401 });
     });
 });
 

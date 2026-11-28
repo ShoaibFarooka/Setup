@@ -23,6 +23,10 @@
     color: var(--color-warning);
 }
 
+.success .icon {
+    color: var(--color-success);
+}
+
 .title {
     font-size: var(--font-size-2xl);
     letter-spacing: var(--letter-spacing-tight);

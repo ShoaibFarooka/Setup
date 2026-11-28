@@ -53,7 +53,8 @@ const envSchema = yup.object({
     SENDER_EMAIL: requiredWhenEmailEnabled(string().email('must be a valid email')),
     SENDER_EMAIL_PASSWORD: requiredWhenEmailEnabled(string()),
     // Where the browser app runs, for links in emails (the password reset link). Not set: the local client in
-    // development; required in production when email is enabled
+    // development; required in production when email is enabled. A project that links to the client elsewhere (a QR
+    // code, a PDF, a webhook) requires it in production always, or those links print as undefined/...
     CLIENT_URL: string()
         .matches(ORIGIN_PATTERN, 'must be an origin like https://app.example.com (no path or trailing slash)')
         .when(['EMAIL_ENABLED', 'NODE_ENV'], {

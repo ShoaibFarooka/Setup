@@ -45,6 +45,34 @@ export const pageReady = async (page, heading) => {
     await page.evaluate(() => document.fonts.ready);
 };
 
+// A PAGES entry's waitFor: one text, or several (a page whose parts load separately), each visible
+export const waitForTexts = async (page, waitFor) => {
+    for (const text of [waitFor ?? []].flat()) {
+        await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+    }
+};
+
+// choose(page, select, search, { text, exact }): picks an option of a SearchSelect (an Ant Design select; `select` is
+// its combobox, e.g. page.getByRole('combobox', { name: 'Country' })). Types search, clicks the visible option showing
+// text (search by default; exact: false finds it inside a longer label), then checks the field shows it. Under load a
+// click can land while the list opens or redraws and is ignored, so the pick is tried again until the choice shows,
+// within the time limit. It picks only when the choice is not there yet: in a multiple select, clicking a chosen
+// option would remove it. Chosen means a single choice's value (.ant-select-content-has-value) or a tag of several
+// (.ant-select-selection-item), never the typed text. After it, the list may still be open over what is below: press
+// Escape or click elsewhere before the next step.
+export const choose = async (page, select, search, { text = search, exact = true } = {}) => {
+    const field = select.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " ant-select ")][1]');
+    const chosen = field.locator('.ant-select-content-has-value, .ant-select-selection-item').filter({ hasText: text });
+    await expect(async () => {
+        if (await chosen.count() === 0) {
+            await select.fill(search);
+            // The visible list: Ant Design keeps a second, hidden one for screen readers whose options are named by value
+            await page.locator('.ant-select-dropdown:visible').getByText(text, { exact }).click({ timeout: 5000 });
+        }
+        await expect(chosen.first()).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20000 });
+};
+
 // The E2E server does not send emails: it writes each one to this folder as <recipient>.json (the newest per
 // recipient). Same folder as OUTBOX_PATH in server/scripts/e2e-server.js.
 const OUTBOX = join(tmpdir(), 'e2e-outbox');

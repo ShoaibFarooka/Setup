@@ -34,7 +34,7 @@ The contract between them (response shape, auth endpoints, status codes) is in [
 
 ## Quick start
 
-Requirements: **Node.js 20.19 or newer** (24 recommended, see `.nvmrc`: `nvm use`) and a **MongoDB** database (local or Atlas).
+Requirements: **Node.js 22.12 or newer** for the server, 20.19 for the client (24 recommended, see `.nvmrc`: `nvm use`) and a **MongoDB** database (local or Atlas).
 
 ```bash
 # 0. Once, in the repository root: installs the pre-commit hook (lints the files you commit)
@@ -60,11 +60,14 @@ Open http://localhost:5200 and log in with the admin account from `server/.env`.
 
 | Command | Runs | Needs |
 |---|---|---|
+| `npm test` (root) | both unit suites with coverage, as the pre-push hook (remembers what passed) | nothing |
 | `cd server && npm test` | API unit and integration tests | nothing (in-memory MongoDB) |
 | `cd client && npm test` | client unit and page tests (fake server) | nothing |
 | `cd client && npm run e2e` | the real app in a real browser against the real API | `npx playwright install chromium` once; starts its own API and database |
 
-`npm run lint` in each part checks code and style. On every commit, a pre-commit hook (husky + lint-staged, set up by `npm install` in the root) lints and auto-fixes the staged files inside their own part, with that part's ESLint config (`server/.lintstagedrc.json`, `client/.lintstagedrc.json`); a commit with an error that cannot be fixed automatically stops, so it can be fixed first. Before every push, a pre-push hook runs both unit suites with their coverage thresholds (90% statements, functions and lines, 85% branches; about 3 minutes); a failing test or a drop below the thresholds stops the push. The end-to-end tests are not in the hook (too slow): run `cd client && npm run e2e` before pushing changes to shared parts (see "Testing levels" in `CLAUDE.md`).
+`npm run lint` in each part checks code and style. On every commit, a pre-commit hook (husky + lint-staged, set up by `npm install` in the root) lints and auto-fixes the staged files inside their own part, with that part's ESLint config (`server/.lintstagedrc.json`, `client/.lintstagedrc.json`); a commit with an error that cannot be fixed automatically stops, so it can be fixed first. Before every push, a pre-push hook runs both unit suites with their coverage thresholds (90% statements, functions and lines, 85% branches; about 3 minutes); a failing test or a drop below the thresholds stops the push. `npm test` in the root runs the same check and remembers, per part, that this exact code passed: the next push of it skips the 3 minutes, and a push that changes one part runs only that part's suite (`scripts/unit-tests.js`). The end-to-end tests are not in the hook (too slow): run `cd client && npm run e2e` before pushing changes to shared parts (see "Testing levels" in `CLAUDE.md`).
+
+The full check (both suites, the build and the E2E run with two browsers, its own API and database) fills a 4-core machine. On a small one, stop the dev servers before it, or restart one whose CPU use stays high while nothing changes.
 
 ## Starting a new project from it
 
@@ -107,9 +110,13 @@ Open http://localhost:5200 and log in with the admin account from `server/.env`.
    ```
 
    With way (b), add: "Setup fixes come in with `git pull setup <branch>`; in a conflict, keep the project's change and add the Setup's fix to it." In this README, delete "Two versions" and this section ("Starting a new project"), and in "For AI agents" drop "it starts with which branch a change belongs to".
-3. **Rename and rebrand:** `APP_NAME` in `client/src/constants/appConstants.js`, the `<title>` in `client/index.html`, the brand colours at the top of `client/src/styles/theme.css`, the icons in `client/public/`, the logo of emails and PDFs (`server/static/images/logo.png`, `appName` in `server/src/configs/app.config.js`). Then the places that still say "boilerplate": the title and introduction of this `README.md`, of `server/README.md` and of `client/README.md`, the first line of the root `CLAUDE.md`, and the `name` in all three `package.json` files (root `boilerplate`, `server/` `boilerplate-server`, `client/` `boilerplate-client`); `npm install` in each of those folders updates the matching `package-lock.json`.
+3. **Rename and rebrand:** `APP_NAME` in `client/src/constants/appConstants.js`, the `<title>` in `client/index.html`, the brand colours at the top of `client/src/styles/theme.css`, the icons in `client/public/`, the logo of emails and PDFs (`server/static/images/logo.png`, `appName` in `server/src/configs/app.config.js`). Then the places that still say "boilerplate": the title and introduction of this `README.md`, of `server/README.md` and of `client/README.md`, the first line of the root `CLAUDE.md`, and the `name` in all three `package.json` files (root `boilerplate`, `server/` `boilerplate-server`, `client/` `boilerplate-client`); `npm install` in each of those folders updates the matching `package-lock.json`. The new name and logo letter appear on nearly every page, so afterwards run `cd client && npm run e2e:update` and **look at every screenshot** (tests that check the name read `APP_NAME`, so they follow on their own).
 4. **First run:** `npm install` in the root installs the git hooks (a fresh clone has none until then; there is no CI yet, so the pre-push hook is the only automatic check), then the "Quick start" above. The committed screenshots are Windows ones (`-win32`): on macOS or Linux the first `cd client && npm run e2e` fails every visual test, so run `npm run e2e:update` once and **look at every new screenshot** before committing them (client README, "Screenshots").
-5. **Replace the example content:** the dashboard's cards show how a page loads data in sections (README "Loading data" in `client/`); the profile page and the admin "Users" page are working examples.
+5. **Replace the example content:** the dashboard's cards show how a page loads data in sections (README "Loading data" in `client/`); the profile page and the admin "Users" page are working examples. The recipes (server and client READMEs, "Lists and pagination" / "Lists with pagination") and the generic pieces' own tests do not depend on them, so they can go early. **Removing the admin Users list** touches:
+   - **Client:** `pages/users/`, `hooks/useUsers.js`, `userService.list`, `queryKeys.users.list`, its route in `router/RouteConfig.jsx` and entry in `constants/menuItems.jsx` (and `assets/icons/users_icon.svg`), the dashboard's "Newest users" card (`pages/dashboard/Dashboard/components/NewestUsers/`, its use in `Dashboard.jsx`); tests: `tests/integration/users.test.jsx`, the "Newest users" tests in `tests/integration/dashboard.test.jsx`, the `GET /api/users` handler in `tests/mocks/handlers.js`, `e2e/users.spec.js`, the `users` entries in `e2e/a11y.spec.js` and `e2e/visual.spec.js`, and the `users-*` screenshots.
+   - **Server:** the `GET /` route in `user.routes.js`, `listUsers` in the controller, service and repository, `listUsersQuery` in `user.validation.js`, the `createdAt` and `name` indexes in `user.model.js` (only if nothing else sorts by them), `tests/integration/users-list.test.js`, and the 23 sample users in `scripts/e2e-server.js`.
+   - **Texts:** the list's keys in `client/src/locales/en.json` and `ar.json` (`users.*`; the parity test fails if only one side goes), and on the server `users.listFetched` in `server/src/locales/en.json` and `ar.json`.
+   - **Rules:** the `GET /api/users` line in the root `CLAUDE.md` auth contract, and the mentions of the example in both READMEs' list sections.
 6. **Add features** the way the examples do it: "Edit profile" (a form) and the admin "Users" page (a paginated, searchable list) go through every layer (server route, validation, service, client hook, page, tests). Both READMEs have an "Adding a new feature" section.
 
 ## For AI agents

@@ -64,8 +64,8 @@ Test in proportion to what the change touches; the full run is for shared parts,
 
 ```bash
 # server/
-npx jest --findRelatedTests src/services/auth.service.js         # tests that load the changed files
-npx jest tests/integration/password-reset.test.js                # one test file
+npm test -- --findRelatedTests src/services/auth.service.js     # tests that load the changed files
+npm test -- tests/integration/password-reset.test.js            # one test file
 # client/
 npx vitest related --run src/pages/users/Users/Users.jsx          # tests that import the changed files
 npx playwright test e2e/users.spec.js --project=desktop           # one spec, desktop only
@@ -84,17 +84,18 @@ Every endpoint that returns a list is paginated; none returns all documents at o
 
 - **Query:** `?page=1&limit=20`. `page` starts at 1; `limit` defaults to 20 and is at most 100. Optional `sort` (only values the endpoint allows, `-` prefix for descending, e.g. `sort=-createdAt`) and `search` (free text, trimmed).
 - **Response:** `data: { items: [...], pagination: { page, limit, totalItems, totalPages } }`. An empty list is `items: []` with `totalItems: 0`, never a 404.
-- **Server:** validate with `paginationQuery(...)` and read with `paginate(...)` (`server/README.md`, "Lists and pagination"). **Client:** `PaginationHandler` plus a query hook keyed by the parameters (`client/README.md`, "Lists with pagination"); the example is the admin **Users** page (`GET /api/users`).
+- **Server:** validate with `paginationQuery(...)` and read with `paginate(...)` (`server/README.md`, "Lists and pagination"). **Client:** `PaginationHandler` plus a query hook keyed by the parameters (`client/README.md`, "Lists with pagination", with the recipe as code); the working example is the admin **Users** page (`GET /api/users`), which a project may remove (README, "Starting a new project", step 5).
 
 ## Running both
 
 - Server: `cd server && npm run dev` (port 5000). Client: `cd client && npm run dev` (port 5200).
 - The client finds the server through `VITE_BASE_URL` (`client/.env`); the server allows the client through `CORS_ORIGINS` (`http://localhost:5200` by default in development).
-- Node: `.nvmrc` (24). The root `package.json` only holds repository tooling (husky): a **pre-commit** hook lints and fixes the staged files of both parts (lint-staged); a **pre-push** hook runs both unit suites with their coverage thresholds (`test:coverage`, about 3 minutes). Never skip them (`--no-verify`) without the user's approval; fix the reported error instead.
+- Node: `.nvmrc` (24). The root `package.json` only holds repository tooling (husky): a **pre-commit** hook lints and fixes the staged files of both parts (lint-staged); a **pre-push** hook runs both unit suites with their coverage thresholds (`test:coverage`, about 3 minutes), and skips each part whose code in the pushed commits already passed (`scripts/unit-tests.js`). To run both suites, use `npm test` in the root: each part's pass is remembered for that exact code (its folder plus the root tooling, tracked and new files; root docs left out), so the push after it is instant, and after an edit only the changed part runs again. Never skip them (`--no-verify`) without the user's approval; fix the reported error instead.
 
 ## End-to-end tests (both parts together)
 
 - `cd client && npm run e2e` runs Playwright against the real API. It starts `server`'s `npm run e2e:server` (in-memory database, port 5100, accounts from `server/scripts/e2e-accounts.json`) and a production build of the client on port 5300 (`vite preview`), so the development servers keep running and no real data is touched.
+- The E2E server raises only the general rate limit (the whole run comes from one IP); the login and password-reset limits stay as in production, so their tests still mean something.
 - A change to the contract or to a flow updates the E2E tests too (`client/e2e/`), and, when a flow needs data, `server/scripts/e2e-server.js` / `e2e-accounts.json` in the same change.
 - Which E2E tests a change needs: "Testing levels" above. For a change people can see, the new or changed screenshots are always looked at (see `client/CLAUDE.md`).
 
@@ -120,7 +121,7 @@ Every server response, success or failure, has the same shape (`server/src/utils
 ## Auth contract
 
 - `POST /api/auth/login` `{ identifier, password }` → `data: { token, sessionExpiresAt }` + httpOnly `refreshToken` cookie.
-- `POST /api/auth/refresh-token` (cookie) → new token + new cookie; the old refresh token stops working (rotation).
+- `POST /api/auth/refresh-token` (cookie) → new token + new cookie; the old refresh token stops working (rotation). Two refreshes with the same cookie at the same moment: one gets the new cookie, the others `401` (never two new cookies). The client ends the session only on `401` / `403` from it; any other failure keeps the login.
 - `POST /api/auth/logout` (cookie) ends this device; `POST /api/auth/logout-all` (access token) ends every device.
 - `POST /api/auth/forgot-password` `{ email }` → always the same `200` answer (never reveals whether the account exists); emails a link to `<CLIENT_URL>/reset-password?token=<64 hex>`, valid 30 minutes and once. `500` when email is not configured.
 - `POST /api/auth/reset-password` `{ token, password }` → `200`, ends every session of the account and clears the cookie; `400` with "This reset link is invalid or has expired" for an unknown, used or expired token. New passwords: 8–72 characters with a letter and a number (server `passwordRule`, client `resetPasswordSchema`).

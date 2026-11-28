@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { renderApp, loggedIn } from '../helpers/renderApp';
 import sidebarStyles from '@/components/layout/Sidebar/Sidebar.module.css';
+import { APP_NAME } from '@/constants/appConstants';
 
 describe('layout', () => {
     beforeEach(() => loggedIn());
@@ -66,7 +67,7 @@ describe('sidebar on small screens', () => {
         renderApp({ route: '/dashboard' });
         await screen.findByRole('heading', { name: 'Dashboard' });
 
-        expect(screen.getByRole('button', { name: 'Open menu' }).parentElement).toHaveTextContent('My App');
+        expect(screen.getByRole('button', { name: 'Open menu' }).parentElement).toHaveTextContent(APP_NAME);
     });
 
     test('opens with the menu button and closes with the close button', async () => {
