@@ -40,7 +40,11 @@ afterEach(() => {
     cleanup();
     // Ant Design's dialogs and messages live outside the rendered tree, so they are closed separately
     Modal.destroyAll();
-    message.destroy();
+    // Only when one is there: on an empty page, destroy() mounts the static toasts' own React root, whose work then
+    // runs after the file has ended ("window is not defined" on a slow machine)
+    if (document.querySelector('.ant-message')) {
+        message.destroy();
+    }
     // Closing animations never finish in jsdom, so closed dialogs would stay in the page for the next test
     document.querySelectorAll('.ant-modal-root').forEach((element) => element.remove());
     server.resetHandlers();
