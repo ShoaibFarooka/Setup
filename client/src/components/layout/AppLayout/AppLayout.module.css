@@ -28,6 +28,7 @@
     .withSidebar {
         width: 100%;
         margin: 0;
+
         /* Clears the fixed top bar (a control plus its padding), then the usual gap */
         padding: calc(var(--control-height-md) + var(--space-4) + var(--space-6)) var(--space-4) var(--space-8);
     }

@@ -56,7 +56,7 @@ The server must allow this address in its `CORS_ORIGINS` (`http://localhost:5200
 | `npm test` | Run all tests once |
 | `npm run test:watch` | Re-run tests on every save |
 | `npm run test:coverage` | Run tests and report coverage (also written to `coverage/`) |
-| `npm run lint` / `npm run lint:fix` | Check / fix bugs and style problems |
+| `npm run lint` / `npm run lint:fix` | Check / fix bugs and style problems (ESLint for JavaScript, Stylelint for CSS) |
 | `npm run e2e` | End-to-end tests in a real browser against the real API (Playwright); starts everything itself |
 | `npm run e2e:ui` | The same, in Playwright's interactive mode (step through tests, see the browser) |
 | `npm run e2e:update` | Accept new screenshots after an intended design change (look at them first) |
@@ -641,6 +641,18 @@ npx playwright show-report                   # the HTML report of the last run
 ## Linting and formatting
 
 ESLint checks for bugs and React mistakes and enforces the same style as the server (4 spaces, single quotes, double quotes in JSX attributes, semicolons, trailing commas, LF): `npm run lint`, `npm run lint:fix`. For fixes on save in VS Code, install the ESLint extension and set `"editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" }`.
+
+Stylelint checks the CSS against the rules in "Styling" and "Theme" (`.stylelintrc.json`, on top of `stylelint-config-standard`); `npm run lint` runs both, and the pre-commit hook fixes staged `.css` files too:
+
+| Rule | Refuses |
+|---|---|
+| Colours from tokens | hex, named colours and `rgb()` / `hsl()` outside `styles/theme.css`; `var(--brand-*)` anywhere but there |
+| Logical properties | `margin-left`, `padding-right`, `left`, `border-left`, ..., `text-align: left` (use `-inline-start` / `-inline-end`, `start` / `end`) |
+| Breakpoints | any media query on width other than `max-width` 480 / 768 / 1024px |
+| Durations | typed times in `transition` / `animation` (use `--duration-*`) |
+| Selectors | IDs, `!important`, `composes`, class and animation names that are not camelCase (Ant Design's `ant-...` only inside `:global()`) |
+
+A real exception is marked where it is, with its reason: `/* stylelint-disable-next-line <rule> -- why */` (the reduced-motion block in `base.css`, the loading loops of `Skeleton` and `Spinner`, iOS's `-webkit-text-size-adjust`). Never turn a rule off for a whole file to make a change pass. For fixes on save in VS Code, the Stylelint extension with `"source.fixAll.stylelint": "explicit"`.
 
 ## Deploying
 

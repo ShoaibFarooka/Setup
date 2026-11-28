@@ -4,6 +4,7 @@
     border: 2px solid currentColor;
     border-inline-start-color: transparent;
     border-radius: var(--radius-full);
+    /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loading loop's cycle, not a transition */
     animation: spin 0.8s linear infinite;
 }
 

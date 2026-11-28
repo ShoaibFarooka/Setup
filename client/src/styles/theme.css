@@ -16,7 +16,7 @@
     --color-surface: #FFFFFF;          /* cards, panels, sidebar */
     --color-surface-muted: #F1F3F9;    /* inputs, subtle blocks, table headers */
     --color-surface-raised: #FFFFFF;   /* menus, popovers, dialogs */
-    --color-overlay: rgba(15, 23, 42, 0.55);
+    --color-overlay: rgb(15 23 42 / 55%);
 
     /* ---- Text ---- */
     --color-text: #0F172A;
@@ -35,10 +35,10 @@
     --color-on-primary: #FFFFFF;                       /* text and icons on --color-primary */
     --color-brand-bg: var(--brand-primary);            /* large brand-coloured areas (the login page's side) */
     --color-on-brand: #FFFFFF;                         /* text and icons on --color-brand-bg */
-    --color-on-brand-hover: rgba(255, 255, 255, 0.16); /* hover over --color-brand-bg (inverse buttons) */
+    --color-on-brand-hover: rgb(255 255 255 / 16%);    /* hover over --color-brand-bg (inverse buttons) */
     --color-accent: var(--brand-accent);
-    --color-focus-ring: rgba(79, 70, 229, 0.35);
-    --color-hover: rgba(15, 23, 42, 0.05);             /* neutral hover over any surface */
+    --color-focus-ring: rgb(79 70 229 / 35%);
+    --color-hover: rgb(15 23 42 / 5%);                 /* neutral hover over any surface */
 
     /* ---- Status (text/icon colour + soft background) ---- */
     --color-success: #15803D;
@@ -52,12 +52,13 @@
     --color-info-soft: #DBEAFE;
 
     /* ---- Shadows ---- */
-    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
-    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-    --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+    --shadow-sm: 0 1px 3px rgb(15 23 42 / 8%);
+    --shadow-md: 0 4px 12px rgb(15 23 42 / 8%);
+    --shadow-lg: 0 12px 32px rgb(15 23 42 / 14%);
 
     /* ---- Typography ---- */
     --font-family: 'Inter', system-ui, sans-serif;
+
     /* Text sizes in rem, so they follow the size people set in their browser. Body text stays 16px on every
        screen (smaller is hard to read, and phones zoom into smaller inputs); headings scale with the screen
        width between a phone value and a desktop value (clamp), so they never wrap awkwardly on a phone. */
@@ -134,29 +135,25 @@
     --brand-primary-hover: #A5B4FC;
     --brand-primary-soft: #1E2350;
     --brand-accent: #083344;
-
     --color-bg: #0B1020;
     --color-surface: #121829;
     --color-surface-muted: #1A2236;
     --color-surface-raised: #172036;
-    --color-overlay: rgba(2, 6, 23, 0.7);
-
+    --color-overlay: rgb(2 6 23 / 70%);
     --color-text: #E6E9F2;
     --color-text-muted: #9AA4BC;
     --color-text-subtle: #6B7590;
     --color-text-inverse: #0B1020;
-
     --color-border: #253049;
     --color-border-strong: #3A4766;
-
     --color-on-primary: #0B1020;
+
     /* A large area in the bright dark-mode indigo would glare: brand areas get a deep indigo instead */
     --color-brand-bg: #1E1B4B;
     --color-on-brand: #E6E9F2;
-    --color-on-brand-hover: rgba(255, 255, 255, 0.1);
-    --color-focus-ring: rgba(129, 140, 248, 0.45);
-    --color-hover: rgba(255, 255, 255, 0.06);
-
+    --color-on-brand-hover: rgb(255 255 255 / 10%);
+    --color-focus-ring: rgb(129 140 248 / 45%);
+    --color-hover: rgb(255 255 255 / 6%);
     --color-success: #4ADE80;
     --color-success-soft: #12291D;
     --color-warning: #FBBF24;
@@ -166,10 +163,9 @@
     --color-danger-soft: #351719;
     --color-info: #60A5FA;
     --color-info-soft: #142640;
-
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --shadow-sm: 0 1px 3px rgb(0 0 0 / 45%);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 55%);
 
     color-scheme: dark;
 }

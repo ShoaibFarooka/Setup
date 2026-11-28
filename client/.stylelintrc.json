@@ -1,0 +1,162 @@
+{
+    "extends": "stylelint-config-standard",
+    "rules": {
+        "selector-class-pattern": [
+            "^([a-z][a-zA-Z0-9]*|ant-[a-z0-9-]+)$",
+            {
+                "message": "Class names are camelCase (styles.name in JSX); Ant Design's own (ant-...) only inside :global()"
+            }
+        ],
+        "selector-pseudo-class-no-unknown": [
+            true,
+            {
+                "ignorePseudoClasses": [
+                    "global"
+                ]
+            }
+        ],
+        "selector-max-id": [
+            0,
+            {
+                "message": "No IDs: one class per selector (client CLAUDE.md, Theme and CSS)"
+            }
+        ],
+        "declaration-no-important": [
+            true,
+            {
+                "message": "No !important: fix the selector order instead"
+            }
+        ],
+        "property-disallowed-list": [
+            [
+                "composes",
+                "margin-left",
+                "margin-right",
+                "padding-left",
+                "padding-right",
+                "left",
+                "right",
+                "border-left",
+                "border-right",
+                "border-left-color",
+                "border-right-color",
+                "border-left-width",
+                "border-right-width",
+                "border-top-left-radius",
+                "border-top-right-radius",
+                "border-bottom-left-radius",
+                "border-bottom-right-radius"
+            ],
+            {
+                "message": "Use logical properties (margin-inline-start, inset-inline-end, ...); never composes"
+            }
+        ],
+        "declaration-property-value-disallowed-list": [
+            {
+                "text-align": [
+                    "left",
+                    "right"
+                ],
+                "float": [
+                    "left",
+                    "right"
+                ],
+                "/^(transition|animation)/": [
+                    "/(^|[\\s,(])-?\\d*\\.?\\d+m?s\\b/"
+                ],
+                "/.*/": [
+                    "/var\\(--brand-/"
+                ]
+            },
+            {
+                "message": "Use logical values (start / end), duration tokens (--duration-*) and semantic colour tokens (--color-*), never --brand-*"
+            }
+        ],
+        "color-no-hex": [
+            true,
+            {
+                "message": "Colours come from tokens in styles/theme.css"
+            }
+        ],
+        "color-named": [
+            "never",
+            {
+                "message": "Colours come from tokens in styles/theme.css"
+            }
+        ],
+        "function-disallowed-list": [
+            [
+                "rgb",
+                "rgba",
+                "hsl",
+                "hsla"
+            ],
+            {
+                "message": "Colours come from tokens in styles/theme.css"
+            }
+        ],
+        "media-feature-range-notation": "prefix",
+        "media-feature-name-disallowed-list": [
+            [
+                "min-width",
+                "width",
+                "min-height",
+                "max-height",
+                "height"
+            ],
+            {
+                "message": "Breakpoints are max-width only: 480 / 768 / 1024px"
+            }
+        ],
+        "media-feature-name-value-allowed-list": [
+            {
+                "max-width": [
+                    "480px",
+                    "768px",
+                    "1024px"
+                ]
+            },
+            {
+                "message": "Breakpoints are max-width only: 480 / 768 / 1024px"
+            }
+        ],
+        "keyframes-name-pattern": [
+            "^[a-z][a-zA-Z0-9]*$",
+            {
+                "message": "Animation names are camelCase, like class names"
+            }
+        ],
+        "import-notation": "string",
+        "value-keyword-case": [
+            "lower",
+            {
+                "ignoreKeywords": [
+                    "currentColor"
+                ]
+            }
+        ],
+        "no-descending-specificity": null
+    },
+    "overrides": [
+        {
+            "files": [
+                "src/styles/theme.css"
+            ],
+            "rules": {
+                "color-no-hex": null,
+                "color-named": null,
+                "function-disallowed-list": null,
+                "declaration-property-value-disallowed-list": null,
+                "color-hex-length": "long"
+            }
+        },
+        {
+            "files": [
+                "src/styles/base.css"
+            ],
+            "rules": {
+                "selector-class-pattern": null
+            }
+        }
+    ]
+}

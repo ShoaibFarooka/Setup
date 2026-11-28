@@ -71,6 +71,7 @@
     padding-inline-end: var(--space-8);
     appearance: none;
     cursor: pointer;
+
     /* The arrow, drawn in the muted text colour so it follows the theme */
     background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
         linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
