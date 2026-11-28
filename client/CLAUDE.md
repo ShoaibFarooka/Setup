@@ -9,7 +9,7 @@ React 19 + Vite web app for the server in `../server`. `README.md` explains ever
 - `npm test`: unit and integration tests (Vitest + React Testing Library + MSW, no server needed)
 - `npm run e2e`: end-to-end tests in a real browser (Playwright) against the real API; starts everything itself
 - `npm run e2e:ui`: the same, interactive · `npm run e2e:update`: accept new screenshots (after looking at them)
-- `npm run lint` / `npm run lint:fix`: ESLint (bugs, React rules, style)
+- `npm run lint` / `npm run lint:fix`: ESLint (bugs, React rules, style) and Stylelint (the CSS rules below)
 - `npm run dev`: dev server on port 5200 · `npm run build`: production build
 
 **Done means:** the change has its tests and passes the testing level it needs (`../CLAUDE.md`, "Testing levels"): while working, the related unit tests (`npx vitest related --run <files>`) and the affected E2E spec; when done, the full `npm test` and the affected specs on both devices. The full `npm run build` and `npm run e2e` only for shared parts (router, layout, theme or `base.css`, `lib/`, widely used ui components, the E2E setup) or before a push. For anything people can see, the screenshots of the changed pages are looked at in both themes (below).
@@ -107,6 +107,7 @@ The UI must stay restylable per project: every control and building block comes 
 - CSS Modules only: `X.module.css` next to `X.jsx`, `import styles from './X.module.css'`, `className={styles.name}`. The only global CSS is `styles/base.css` and `styles/theme.css`; never add another plain `.css` file or global class.
 - Shared looks: a ui component, a layout component or an app component in `components/` first, otherwise a shared module in `styles/`.
 - camelCase class names; flat selectors (one class, or a state class plus one child); no IDs, no `!important`; no inline `style` except runtime values; logical properties (`inline-start`/`inline-end`).
+- Stylelint checks these rules (README "Linting and formatting"). A real exception gets a `stylelint-disable-next-line <rule> -- reason` comment where it is; changing `.stylelintrc.json` changes the rules (ask first).
 - Responsive (README "Responsive design"): only the breakpoints 480 / 768 / 1024px as `max-width` queries in the component's module; heading sizes from the fluid tokens; body text never below 16px; no fixed widths without `max-width: 100%`; `100dvh` after a `100vh` fallback; sizes of controls from `--control-height-*` (they grow on touch screens). Check new screens at 360px, 768px and desktop in both themes.
 - Spacing, sizes, radius, shadows and durations from tokens too. Combine classes with `clsx`; never use `composes` (it makes every build print a PostCSS warning). Classes that set the same property belong in one module, so their order is fixed. Ant Design's own classes only via `:global(.ant-...)` inside its ui wrapper.
 

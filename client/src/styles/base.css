@@ -11,7 +11,9 @@
    Set on html so it applies to the window itself and does not break position: sticky. */
 html {
     overflow-x: hidden;
-    /* Phones keep our text sizes in landscape instead of inflating them */
+
+    /* Phones keep our text sizes in landscape instead of inflating them (iOS Safari reads only the prefixed one) */
+    /* stylelint-disable-next-line property-no-vendor-prefix */
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
 }
@@ -19,6 +21,7 @@ html {
 body {
     margin: 0;
     padding: 0;
+
     /* A long email or URL wraps instead of pushing the page wider than the screen */
     overflow-wrap: break-word;
 }
@@ -67,15 +70,15 @@ textarea {
 }
 
 /* Chrome, Safari, Edge, Opera */
-input[type=number]::-webkit-outer-spin-button,
-input[type=number]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    appearance: none;
     margin: 0;
 }
 
 /* Firefox */
-input[type=number] {
-    -moz-appearance: textfield;
+input[type="number"] {
+    appearance: textfield;
 }
 
 /* While the theme switches, colours fade instead of jumping (lib/theme.js adds the class for a moment) */
@@ -93,7 +96,9 @@ html.theme-transition *::after {
     *,
     *::before,
     *::after {
+        /* stylelint-disable declaration-no-important, declaration-property-value-disallowed-list -- the one place that must win over every component, with a near-zero time */
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
+        /* stylelint-enable declaration-no-important, declaration-property-value-disallowed-list */
     }
 }
