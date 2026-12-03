@@ -36,6 +36,18 @@ test.describe('users list (admins)', () => {
 
         await expect(page.getByText('No users match "nobody-by-this-name"')).toBeVisible();
     });
+
+    // Ant Design's scroll shadows reach 1px below the table: the box used to scroll up and down by that 1px, showing
+    // a scrollbar of its own and taking the mouse wheel from the page
+    test('the table scrolls only sideways', async ({ page }) => {
+        await expect(page.getByText('Showing 20 / 23 (Page 1 of 2)')).toBeVisible();
+        const box = page.getByRole('region', { name: 'Users' });
+        await box.hover();
+        await page.mouse.wheel(0, 200);
+
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        expect(await box.evaluate((el) => ({ top: el.scrollTop, scrollbar: el.offsetWidth - el.clientWidth }))).toEqual({ top: 0, scrollbar: 0 });
+    });
 });
 
 // Managing an account end to end, on an account of its own (created and deleted here, never a shared one). Desktop

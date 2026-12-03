@@ -1,6 +1,8 @@
-/* The table's own scroll box: it scrolls sideways when the columns are wider than the screen */
+/* The table's own scroll box: it scrolls sideways when the columns are wider than the screen. Only sideways: Ant
+   Design's scroll shadows reach 1px below the table, which made the box scroll up and down by 1px, with a scrollbar
+   of its own and the mouse wheel taken from the page (dropdowns and tooltips render outside it, so nothing is cut) */
 .scroll {
-    overflow-x: auto;
+    overflow: auto hidden;
     border-radius: inherit;
 
     &:focus-visible {

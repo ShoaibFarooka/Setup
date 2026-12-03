@@ -3,3 +3,10 @@
 [data-varies]:not(td) {
     visibility: hidden;
 }
+
+/* A masked date still set its column's width ("Dec 3" is narrower than "Nov 26"), and the table shares the
+   difference out over the other columns: without text, the column is as wide as its heading, whatever the day */
+td[data-varies],
+td[data-varies] * {
+    font-size: 0;
+}
