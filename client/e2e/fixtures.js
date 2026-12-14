@@ -19,7 +19,8 @@ export const test = base.extend({
             const response = await page.request.post(`${API}/api/auth/login`, {
                 data: { identifier: account.username, password: account.password },
             });
-            expect(response.ok(), 'logging in through the API').toBe(true);
+            // The status in the message: a refusal (429, too many requests) then shows at once
+            expect(response.ok(), `logging in through the API (${response.status()})`).toBe(true);
         });
     },
 
