@@ -53,12 +53,15 @@ const start = async () => {
     const mongoose = require('mongoose');
     const config = require('../src/configs/app.config');
     // The whole E2E run comes from one IP and makes more than the general limit's 1000 requests in 15 minutes, so the
-    // last tests would be refused (429) and fail at login (four devices and two languages passed even 10000 on CI).
-    // Raised only here, before the app reads it; production and the login and password-reset limits stay as they are,
-    // so their tests still mean something.
-    config.rateLimit.max = 100000;
+    // last tests would be refused (429) and fail at login. Raised only here, before the app reads it; production stays
+    // as it is.
+    config.rateLimit.max = 10000;
     // Public pages are opened by screenshots, accessibility checks and flows alike: raised the same way
-    config.rateLimit.public.max = 100000;
+    config.rateLimit.public.max = 10000;
+    // Failed logins (10 per IP in production): the wrong-password tests on every device, in both languages, and the
+    // flows' refused logins reached 10, and after that every login of the run was refused. The limit itself is tested
+    // by the server's own tests (tests/integration). The password-reset limits stay as in production.
+    config.rateLimit.login.max = 1000;
     const connectDB = require('../src/database/connection');
     const userService = require('../src/services/user.service');
     const logger = require('../src/utils/logger.util');
