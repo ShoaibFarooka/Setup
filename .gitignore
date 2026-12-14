@@ -1,2 +1,5 @@
 # Root tooling (husky, lint-staged); each part has its own .gitignore
 node_modules
+
+# Claude Code settings of your own (the shared ones are .claude/settings.json)
+.claude/settings.local.json

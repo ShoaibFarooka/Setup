@@ -11,9 +11,34 @@ Work inside the part you change, and follow its `CLAUDE.md`. This file holds the
 
 Read them in this order; a later file adds detail, it never silently overrides an earlier one:
 
-1. The user's personal instructions (`~/.claude/CLAUDE.md`): commits, scope, temporary files.
-2. This file: branches, approvals, testing levels, the contract between server and client, end-to-end tests.
-3. `server/CLAUDE.md` or `client/CLAUDE.md` for the part you change, then the matching `README.md` section for details.
+1. This file: working rules, branches, approvals, testing levels, the contract between server and client, end-to-end tests.
+2. `server/CLAUDE.md` or `client/CLAUDE.md` for the part you change, then the matching `README.md` section for details.
+3. A skill in `.claude/skills/` when the task is one it covers (below): the steps, in order. It follows these files and points to the READMEs; it never replaces a rule.
+
+**Enforced, not only written** (`.claude/`, committed). The rules that must never be broken are also checked by Claude Code itself; a refusal names its rule, so follow it instead of working around it:
+
+- `settings.json`: the file tools may not read or edit the server's secrets file; `git push`, installing or removing packages, and editing a `package.json`, a `CLAUDE.md`, `.claude/` or the security files (`app.config.js`, `app.js`, auth and rate-limit middleware) ask first. Paths start with `/` (the project root); `/**/` matches in every folder.
+- `hooks/run.js` runs the checks in `hooks/checks/` before and after shell commands: `git.js` (no skipped git hooks, no force push, no Claude author lines), `env-files.js` (no shell reads of the secrets file), `screenshots.js` (lists the new or changed screenshots after an update). A project's own checks go in `hooks/checks/project/`. Each check is tested in `server/tests/unit/claude-hooks.test.js`.
+- `skills/`: `testing-level`, `release` (projects only), `new-feature`, `list-page`, `screenshots`, `new-env-variable`. Skills are found one folder deep, so a project-only one says so in its description. A new recipe becomes a skill when the same task comes back; the `CLAUDE.md` keeps the rule and points to it.
+- Settings of your own go in `.claude/settings.local.json` (ignored by git).
+
+### Growing the Claude setup
+
+So the rules stay true and tidy as a project grows. Claude **suggests** a new or changed rule, skill or check when one of the triggers below happens, and adds it only when the user agrees (`.claude/` and `CLAUDE.md` edits ask first):
+
+1. **A piece and its rule travel together.** Adding a piece (a component, helper, endpoint pattern, test helper) adds its rule to the part's `CLAUDE.md` and updates every skill that should use it, in the same change; removing or renaming one removes or renames its rule and skill lines. A rule or skill never names something that does not exist.
+2. **A skill** is for a task of several steps that comes back (the second time it is done, or a README recipe followed again), not a one-off: a kebab-case name, a description starting "Use when ...", numbered steps that point to the README instead of copying it. A project-only skill says so in its description.
+3. **A hook check or setting** is for a "never" rule that was broken or nearly broken and can be checked from the command or the file path: a new file in `hooks/checks/` (in a project: `hooks/checks/project/`) with tests for what it refuses and for harmless commands it must allow, and a message naming its rule. A check that looks for words in a command matches the command itself (a git command where a command starts, a file as a path), not a note or script that only mentions them. A refusal of harmless work is fixed at once. Rules that need judgment stay written.
+4. **Change before adding:** one rule, one place; a new detail updates the existing rule, skill or check. A `CLAUDE.md` over about 150-200 lines moves recipes into skills and rules for certain paths into `.claude/rules/` files.
+5. **The Setup's files stay as they came:** in a project, the generic parts (`hooks/checks/*.js` outside `project/`, the generic skills) are not edited, so updates from the Setup merge cleanly; a change the project needs goes into a project file (`hooks/checks/project/`, a project-only skill). A piece the Setup takes from a project comes with its tests and its rule, into both branches.
+6. **At the end of each phase:** check that the skills still match the code (the names they mention exist, the steps still work), and list the suggested setup changes in the phase report, together, for the user to approve or skip; small fixes found mid-task wait for that list unless the task needs them.
+
+## Working rules
+
+- **Commits and pushes only on the user's word.** Finish the work, show what changed, and wait for an explicit "commit" / "push" for that change; an earlier approval does not cover later changes.
+- **Claude is never an author or collaborator:** no `Co-Authored-By: Claude` lines in commits, no "Generated with Claude Code" lines in pull requests.
+- **Scope:** do only what is asked. No extra scripts, tooling or files that were not requested (for example a generator script when something was to be generated once); suggest extras instead.
+- **Temporary files:** the scratchpad and the temp folder are fine to use, also for a long time while something there is still useful (say what is kept and why). What is no longer needed is deleted when its task is done (one-off scripts, screenshots, browser profiles, downloads, build or test output outside the project); prefer tools that reuse one output folder. Temporary items you did not create: report them (what, size, age, safe to delete?) and delete them only with the user's approval.
 
 ## Branches (two versions, on purpose)
 
@@ -44,6 +69,7 @@ Always ask first, even when the task seems to require it:
 - schema or data changes that affect existing documents (renamed or removed fields, new required fields, changed indexes)
 - deleting, skipping or loosening tests, or accepting new screenshots without looking at them
 - changing these rule files (`CLAUDE.md`) or the conventions in the READMEs
+- changing the Claude setup in `.claude/` (settings, hook checks, skills): suggest it, add it only when the user agrees
 - anything outside the requested scope
 
 An approval covers that task only. When the user approves a lasting exception, update the rule in the same change, so the files never disagree with what the code does.
@@ -60,21 +86,10 @@ Test in proportion to what the change touches; the full run is for shared parts,
 
 **Shared (level 3):** the API contract or an endpoint the client uses, auth and sessions, `router/`, `components/layout/`, `styles/theme.css` or `base.css`, a ui component used on many pages, `lib/`, `app.js` and global middleware, `app.config.js`, the E2E setup (`e2e-server.js`, accounts, `fixtures.js`, `playwright.config.js`), dependencies. Unsure: choose the higher level.
 
-**Commands (level 1):**
-
-```bash
-# server/
-npm test -- --findRelatedTests src/services/auth.service.js     # tests that load the changed files
-npm test -- tests/integration/password-reset.test.js            # one test file
-# client/
-npx vitest related --run src/pages/users/Users/Users.jsx          # tests that import the changed files
-npx playwright test e2e/users.spec.js --project=desktop           # one spec, desktop only
-npx playwright test e2e/visual.spec.js -g "users" --update-snapshots   # one page's screenshots (then look at them)
-```
+**Running a level and reporting it:** the `testing-level` skill (the commands per level, what to do with failures, the report).
 
 - **Bug fixes:** add a test that reproduces the bug. Prove it fails without the fix (by undoing it once) only when the cause is not obvious.
 - **No repeat runs:** do not run the same suite again when nothing it covers changed since it passed (for example when splitting work into several commits), unless the user asks.
-- **Report** which level ran and what it did not cover, so the user knows what is and is not verified.
 - **Coverage thresholds** (both parts): statements, functions and lines 90%, branches 85% (`server/jest.config.js`, `client/vite.config.js`); `npm run test:coverage` fails below them. Coverage is ~99% today; raise the floor when it stays higher, never lower it without the user's approval.
 - **CI** (`.github/workflows/ci.yml`, README "CI") runs level 3 on GitHub after every push and pull request: both parts' lint, unit tests with coverage, the client build with its first-page size budget, and the E2E run **without the screenshot comparisons** (Linux draws text differently from the approved Windows ones). So screenshots stay a local check: look at them before pushing a visible change. The pre-push hook (both unit suites with coverage) stays the quick check that stops a broken push before it leaves the machine; run level 3 locally whenever the list above applies, CI confirms it. A red CI run is fixed before anything else is pushed on top of it.
 

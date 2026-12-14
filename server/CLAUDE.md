@@ -20,14 +20,14 @@ Express 5 + MongoDB (Mongoose 9) API. `README.md` explains everything in detail 
 - **Services:** business rules. **Repositories:** the only place that uses Mongoose models.
 - Routes, controllers, services and validations are organised by feature (`auth`, `user`); models and repositories by collection.
 - File names: `name.type.js` in kebab-case (`order-item.service.js`). Model names in PascalCase (`mongoose.model('Order', ...)`).
-- New feature: follow "Adding a new feature" in `README.md` (model, repository, service, validation, controller, routes, tests). REST-style routes for resources.
+- New feature: the `new-feature` skill (README "Adding a new feature" has the details). REST-style routes for resources.
 
 ## Rules
 
 - **Responses:** success via `successBody(message, data)` from `src/utils/response.util.js`. Never build error responses by hand.
 - **Errors:** `throwError(message, statusCode, { errors, data })` or `new AppError(...)` from `src/utils/app-error.util.js`; in middleware pass them with `next(error)`. The error handler formats every failure.
 - **Validation:** every route that takes input gets a Yup schema in `src/validations/` and `validateRequest` / `validateParams` / `validateQuery`. Handlers use the validated `req.body` / `req.params` / `req.query`.
-- **Config:** only `src/configs/app.config.js` reads `process.env`. Everything else imports `config`. A new variable needs: the Yup schema (with `string()` / `number()` / `boolean()` helpers so empty values count as not set), the `config` object, `.env.example`, the README env table and a config test.
+- **Config:** only `src/configs/app.config.js` reads `process.env`. Everything else imports `config`. Adding or changing a variable: the `new-env-variable` skill.
 - **Logging:** `logger` from `src/utils/logger.util.js`, or `req.log` inside a request (adds the request id). Fields first, short fixed message second: `logger.info({ orderId }, 'Order created')`, `logger.error({ err }, 'Payment failed')`. Never `console.*` (only exception: config startup errors). Errors that answer 5xx reach the request log through the error handler (`res.err`); do not log them a second time before throwing.
 - **Database:** `sanitizeFilter` is on globally; operators built dynamically in our own code must be wrapped in `mongoose.trusted(...)` (around the object that holds the operator). Never pass raw user input as a query object.
 - **Lists:** every list endpoint is paginated by the contract in `../CLAUDE.md`: `validateQuery(paginationQuery({ sort, defaultSort }))` and `paginate(...)` in the repository (README "Lists and pagination"). Never return all documents; `sort` only allows indexed fields.

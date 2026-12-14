@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/server/.env)",
+      "Edit(/server/.env)",
+      "Read(/server/.env.production)",
+      "Edit(/server/.env.production)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "PowerShell(git push:*)",
+      "Bash(npm install:*)",
+      "Bash(npm i:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(npm remove:*)",
+      "PowerShell(npm install:*)",
+      "PowerShell(npm i:*)",
+      "PowerShell(npm uninstall:*)",
+      "Edit(/**/package.json)",
+      "Edit(/**/CLAUDE.md)",
+      "Edit(/server/src/configs/app.config.js)",
+      "Edit(/server/src/app.js)",
+      "Edit(/server/src/middlewares/auth.middleware.js)",
+      "Edit(/server/src/middlewares/rate-limit.middleware.js)",
+      "Edit(/.claude/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.js\" pre",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/run.js\" post",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
