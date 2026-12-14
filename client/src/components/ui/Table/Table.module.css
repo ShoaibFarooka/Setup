@@ -21,3 +21,73 @@
 .loading {
     padding: var(--space-4);
 }
+
+/* Phones: each row is a card (Table.jsx, cards). A table of several columns is cut off at the edge of a phone, so
+   the column people need was out of sight until scrolled to. In a card the first column is
+   the title, status and actions sit beside it, and every other column is a line of its own, named by its title. */
+@media (max-width: 480px) {
+    /* The headings are hidden from sight only: each line shows its own name, screen readers still have the table */
+    .cards :global(.ant-table-thead) {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .cards :global(.ant-table table),
+    .cards :global(.ant-table-tbody) {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .cards :global(.ant-table-tbody > tr.ant-table-row) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+        padding: var(--space-3) var(--space-4);
+        border-block-end: 1px solid var(--color-border);
+    }
+
+    .cards :global(.ant-table-tbody > tr.ant-table-row > td.ant-table-cell) {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .cards [data-card='title'] {
+        grid-row: 1;
+        grid-column: 1;
+    }
+
+    .cards [data-card='status'] {
+        grid-row: 1;
+        grid-column: 2;
+    }
+
+    .cards [data-card='actions'] {
+        grid-row: 1;
+        grid-column: 3;
+    }
+
+    /* A line: its name, then its value (which may wrap) */
+    .cards :global(.ant-table-tbody > tr.ant-table-row > td.ant-table-cell[data-card='field']) {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+
+        /* A badge or a link keeps its own width instead of stretching across the line */
+        place-items: baseline start;
+        gap: var(--space-3);
+    }
+
+    .cards [data-card='field']::before {
+        content: attr(data-label);
+        color: var(--color-text-muted);
+        font-size: var(--font-size-sm);
+    }
+}

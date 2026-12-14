@@ -6,7 +6,9 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- interactive-widget: the phone's keyboard shrinks the page instead of covering it, so a list that opens below a
+         field (searchable dropdowns) moves above the keyboard instead of opening behind it (Android Chrome) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>My App</title>
     <!-- Sets the theme before the first paint so the page never flashes the wrong one (same steps as src/lib/theme.js) -->
     <script>

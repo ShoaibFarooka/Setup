@@ -96,7 +96,7 @@ jobs:
     e2e:
         needs: [server, client]
         runs-on: ubuntu-24.04
-        timeout-minutes: 25
+        timeout-minutes: 40
         env:
             # The E2E tests print no PDFs: the server's install skips Puppeteer's Chrome
             PUPPETEER_SKIP_DOWNLOAD: 'true'
@@ -111,18 +111,20 @@ jobs:
                   cache-dependency-path: |
                       server/package-lock.json
                       client/package-lock.json
-            - name: Cache MongoDB binary and Playwright's browser
+            - name: Cache MongoDB binary and Playwright's browsers
               uses: actions/cache@v5
               with:
                   path: |
                       ~/.cache/mongodb-binaries
                       ~/.cache/ms-playwright
-                  key: e2e-${{ runner.os }}-${{ hashFiles('server/package-lock.json', 'client/package-lock.json') }}
+                  # The browsers are part of the key: a cache saved before one was added would never get it
+                  key: e2e-chromium-webkit-${{ runner.os }}-${{ hashFiles('server/package-lock.json', 'client/package-lock.json') }}
             - run: npm ci
               working-directory: server
             - run: npm ci
               working-directory: client
-            - run: npx playwright install --with-deps chromium
+            # Chromium for the desktop and Android projects, WebKit (Safari's engine) for the iPhone one
+            - run: npx playwright install --with-deps chromium webkit
               working-directory: client
             - run: npm run e2e
               working-directory: client

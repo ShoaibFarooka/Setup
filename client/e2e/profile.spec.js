@@ -1,4 +1,4 @@
-import { accounts, expect, pageReady, test } from './fixtures';
+import { accounts, expect, pageReady, save, test } from './fixtures';
 
 // The edit-profile feature end to end: form → validation → PATCH /api/users/me → cache → every view updates.
 // It changes real (temporary) data, so it uses its own account and runs on one project only: two projects
@@ -19,11 +19,10 @@ test.describe('editing the profile', () => {
 
         await dialog.getByLabel('Name').fill('Edited Name');
         await dialog.getByLabel('Email').fill('edited@example.com');
-        await dialog.getByRole('button', { name: 'Save changes' }).click();
+        await save(dialog, 'Save changes');
 
         // The outcome that stays on screen, not the confirmation toast, which disappears after a few seconds and can
         // be gone before a busy run looks (the toast's text is checked in tests/integration/profile.test.jsx)
-        await expect(dialog).toBeHidden();
         const main = page.getByRole('main');
         await expect(main.getByText('Edited Name').first()).toBeVisible();
         await expect(main.getByText('edited@example.com')).toBeVisible();

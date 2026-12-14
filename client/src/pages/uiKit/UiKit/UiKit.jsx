@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import clsx from 'clsx';
 import { FiCheckCircle, FiInbox, FiMoreVertical } from 'react-icons/fi';
 import styles from './UiKit.module.css';
+import listStyles from '@/styles/listPage.module.css';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
 import ServerErrors from '@/components/ServerErrors/ServerErrors';
 import { ApiError } from '@/lib/apiError';
 import { countryOptions } from '@/utils/countryUtils';
 import {
-    Alert, Avatar, Badge, BarList, Button, Card, Checkbox, DailyChart, DescriptionList, DropdownMenu, EmptyState, FormField, IconButton,
+    Alert, Avatar, Badge, BarList, Button, Card, Checkbox, DailyChart, DescriptionList, DropdownMenu, EmptyState, FilterPanel, FormField, IconButton,
     ImageInput, Input, PaginationHandler, PasswordInput, RadioGroup, SearchSelect, Select, Skeleton, StatTile, Switch, Table, Tabs, Textarea,
     WizardSteps,
 } from '@/components/ui';
@@ -24,8 +26,13 @@ const COUNTRIES = countryOptions('en');
 const DAYS = Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, orders: (i * 7) % 13 + (i % 5 === 0 ? 9 : 2), revenue: ((i * 11) % 17) * 40 }));
 const REFUSED = new ApiError({ status: 400, message: 'Request validation failed', errors: { email: 'Enter a valid email address', phone: 'Phone must be digits only' } });
 const ROWS = [
-    { id: 1, name: 'Ada Lovelace', role: 'Admin' },
-    { id: 2, name: 'Grace Hopper', role: 'User' },
+    { id: 1, name: 'Ada Lovelace', role: 'Admin', active: true },
+    { id: 2, name: 'Grace Hopper', role: 'User', active: false },
+];
+const PEOPLE_COLUMNS = [
+    { key: 'name', title: 'Name', dataIndex: 'name' },
+    { key: 'role', title: 'Role', dataIndex: 'role' },
+    { key: 'status', title: 'Status', dataIndex: 'active', render: (active) => <Badge tone={active ? 'success' : 'warning'}>{active ? 'Active' : 'Inactive'}</Badge> },
 ];
 
 const UiKit = () => {
@@ -129,7 +136,14 @@ const UiKit = () => {
                     <Skeleton lines={3} />
                 </div>
                 <Tabs items={[{ key: 'one', label: 'First tab', children: 'The first view' }, { key: 'two', label: 'Second tab', children: 'The second view' }]} />
-                <Table label="People" columns={[{ key: 'name', title: 'Name', dataIndex: 'name' }, { key: 'role', title: 'Role', dataIndex: 'role' }]} data={ROWS} />
+                {/* A list's toolbar: on phones the filters fold behind the Filters button, and the rows become cards */}
+                <div className={clsx(listStyles.toolbar, styles.row)}>
+                    <Input type="search" aria-label="Search people" placeholder="Search" className={listStyles.search} />
+                    <FilterPanel label="Filters" count={1}>
+                        <Select aria-label="Role" className={listStyles.select} placeholder="All roles" value="admin" options={[{ value: 'admin', label: 'Admin' }, { value: 'user', label: 'User' }]} onChange={() => {}} />
+                    </FilterPanel>
+                </div>
+                <Table label="People" columns={PEOPLE_COLUMNS} data={ROWS} />
                 <PaginationHandler count={20} totalCount={45} pageIndex={2} totalPages={3} handlePageChange={() => {}} />
             </Card>
         </main>

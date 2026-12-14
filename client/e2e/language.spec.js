@@ -1,9 +1,8 @@
-import { accounts, expect, pageReady, test, useLanguage } from './fixtures';
+import { accounts, chooseMenuItem, expect, pageReady, test, useLanguage } from './fixtures';
 
 // Arabic end to end: the switch, right-to-left layout, server messages in Arabic, the choice remembered
 const chooseLanguage = async (page, name) => {
-    await page.getByRole('button', { name: /^(Language|اللغة):/ }).click();
-    await page.getByRole('menuitem', { name }).click();
+    await chooseMenuItem(page, page.getByRole('button', { name: /^(Language|اللغة):/ }), name);
 };
 
 test('switching to Arabic on the login page: texts, direction, server messages, remembered after a reload', async ({ page }) => {

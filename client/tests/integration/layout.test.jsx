@@ -91,6 +91,22 @@ describe('sidebar on small screens', () => {
         expect(screen.getByRole('navigation')).toHaveClass(sidebarStyles.closed);
     });
 
+    // The language menu is drawn at the end of the page, outside the drawer's box: a press in it is still inside
+    // (it closed the drawer before the choice was made, on iPhones)
+    test('choosing a language in its menu is not a click outside: the language changes', async () => {
+        const { user } = renderApp({ route: '/dashboard' });
+        await screen.findByRole('heading', { name: 'Dashboard' });
+        await user.click(screen.getByLabelText('Open menu'));
+
+        await user.click(screen.getByRole('button', { name: /^Language:/ }));
+        const arabic = await screen.findByRole('menuitem', { name: 'العربية' });
+        expect(screen.getByRole('navigation').contains(arabic)).toBe(false);
+        await user.click(arabic);
+
+        expect(await screen.findByRole('heading', { name: 'لوحة التحكم' })).toBeInTheDocument();
+        expect(screen.getByRole('navigation')).not.toHaveClass(sidebarStyles.closed);
+    });
+
     test('choosing a page closes it and opens the page', async () => {
         const { user } = renderApp({ route: '/dashboard' });
         await screen.findByRole('heading', { name: 'Dashboard' });

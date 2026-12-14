@@ -82,7 +82,6 @@ describe('useListParams', () => {
             expect(result.current.location.search).toBe('');
         });
 
-        // One call per filter would each start from the same address, and only the last change would stay
         test('setFilters changes several at once ("Clear filters"), back to page 1', () => {
             const { result } = renderFilters('/users?role=admin&status=active&page=2&search=ada');
 
@@ -90,6 +89,20 @@ describe('useListParams', () => {
 
             expect(result.current.location.search).toBe('?search=ada');
             expect(result.current.list.filters).toEqual({ role: '', status: '' });
+        });
+
+        // React Router hands each change the address of the last drawing: the second change started from the address
+        // without the first (on iPhones a test choosing two filters lost the first one)
+        test('two changes before the page draws again: both are kept', () => {
+            const { result } = renderFilters();
+
+            act(() => {
+                result.current.list.setFilter('role', 'admin');
+                result.current.list.setFilter('status', 'inactive');
+            });
+
+            expect(result.current.list.filters).toEqual({ role: 'admin', status: 'inactive' });
+            expect(result.current.location.search).toBe('?role=admin&status=inactive');
         });
     });
 });

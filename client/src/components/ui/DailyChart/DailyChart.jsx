@@ -128,23 +128,27 @@ const DailyChart = ({ days, metrics, label, texts, formatDate: formatDateProp })
                 )}
             </div>
 
-            <table className={styles.hidden}>
-                <caption>{words.table}</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">{words.day}</th>
-                        {metrics.map((item) => <th key={item.key} scope="col">{item.label}</th>)}
-                    </tr>
-                </thead>
-                <tbody>
-                    {days.map((day) => (
-                        <tr key={day.day}>
-                            <th scope="row">{dayLabel(day.day, { dateStyle: 'medium' })}</th>
-                            {metrics.map((item) => <td key={item.key}>{formatNumber(day[item.key] ?? 0)}</td>)}
+            {/* Hidden on a box around the table: a table ignores a 1px width and stays as wide as its content, which made
+                the whole page wider than a phone screen */}
+            <div className={styles.hidden}>
+                <table>
+                    <caption>{words.table}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{words.day}</th>
+                            {metrics.map((item) => <th key={item.key} scope="col">{item.label}</th>)}
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {days.map((day) => (
+                            <tr key={day.day}>
+                                <th scope="row">{dayLabel(day.day, { dateStyle: 'medium' })}</th>
+                                {metrics.map((item) => <td key={item.key}>{formatNumber(day[item.key] ?? 0)}</td>)}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 };

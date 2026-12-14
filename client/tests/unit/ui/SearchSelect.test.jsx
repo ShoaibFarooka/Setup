@@ -101,6 +101,69 @@ describe('SearchSelect', () => {
         expect(box.closest('.ant-select')).toHaveClass('ant-select-status-error');
         expect(box).toHaveAccessibleDescription('Choose a country');
     });
+
+    describe('on opening', () => {
+        const matchMedia = window.matchMedia;
+        const scrollIntoView = vi.fn();
+
+        beforeEach(() => {
+            scrollIntoView.mockClear();
+            Element.prototype.scrollIntoView = scrollIntoView;
+        });
+
+        afterEach(() => {
+            window.matchMedia = matchMedia;
+            delete Element.prototype.scrollIntoView;
+            document.body.style.paddingBlockEnd = '';
+            // (the own value a test gave it; the prototype's stays)
+            delete document.documentElement.scrollHeight;
+        });
+
+        // The keyboard opens with the list and covers the lower half of a phone's screen: the field goes to the top
+        test('on a touch screen the field moves to the top of the screen, so the list has room below it', async () => {
+            window.matchMedia = (query) => ({ ...matchMedia(query), matches: query === '(pointer: coarse)' });
+            const onOpenChange = vi.fn();
+            const user = renderUi(<Field onOpenChange={onOpenChange} />);
+            const box = await screen.findByRole('combobox', { name: 'Country' });
+
+            await user.click(box);
+
+            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+            expect(scrollIntoView.mock.contexts[0]).toContainElement(box);
+            expect(onOpenChange).toHaveBeenCalledWith(true);
+            // A shorter list, so it fits under the field with the keyboard open
+            expect(openList().querySelector('.ant-select-dropdown-list-holder')).toHaveStyle({ maxHeight: '200px' });
+        });
+
+        // jsdom has no layout: a page exactly one screen tall (it cannot scroll) with the field 600px down needs all
+        // 600px as room at its end
+        test('a page too short to scroll gets the room it lacks while the list is open, and loses it on close', async () => {
+            window.matchMedia = (query) => ({ ...matchMedia(query), matches: query === '(pointer: coarse)' });
+            const user = renderUi(<Field />);
+            const box = await screen.findByRole('combobox', { name: 'Country' });
+            const select = box.closest('.ant-select');
+            select.getBoundingClientRect = () => ({ top: 600 });
+            Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: window.innerHeight });
+
+            await user.click(box);
+            expect(document.body.style.paddingBlockEnd).toBe('600px');
+
+            await user.click(option('Portugal'));
+            await waitFor(() => expect(document.body.style.paddingBlockEnd).toBe(''));
+        });
+
+        test('with a mouse the page stays where it is', async () => {
+            const user = renderUi(<Field />);
+            const box = await screen.findByRole('combobox', { name: 'Country' });
+
+            await user.click(box);
+
+            expect(option('Pakistan')).toBeInTheDocument();
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            expect(openList().querySelector('.ant-select-dropdown-list-holder')).toHaveStyle({ maxHeight: '256px' });
+            expect(document.body.style.paddingBlockEnd).toBe('');
+        });
+    });
 });
 
 describe('SearchSelect texts', () => {

@@ -103,6 +103,7 @@
         "search": "Search users",
         "searchPlaceholder": "Search by name, username or email",
         "sort": "Sort users",
+        "filters": "Filters",
         "sortNewest": "Newest first",
         "sortOldest": "Oldest first",
         "sortNameAsc": "Name A–Z",

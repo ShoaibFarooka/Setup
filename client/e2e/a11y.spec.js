@@ -1,23 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import { THEMES, accounts, expect, pageReady, test, useLanguage, waitForTexts } from './fixtures';
+import { THEMES, accounts, dialogOpen, expect, pageReady, test, useLanguage, waitForTexts } from './fixtures';
+import { PAGES } from './pages';
 
-// Automatic accessibility checks (axe) of every page in both themes and both languages: contrast, labels, roles,
-// landmarks, ... Serious and critical problems fail the test; the message lists each problem and where it is.
-// ar: the page in Arabic (right to left): its heading, and the text that shows its data has loaded
-const PAGES = [
-    { name: 'login', path: '/login', heading: 'Log into your Account', loggedIn: false, ar: { heading: 'تسجيل الدخول إلى حسابك' } },
-    { name: 'forgot-password', path: '/forgot-password', heading: 'Reset your password', loggedIn: false, ar: { heading: 'إعادة تعيين كلمة المرور' } },
-    // Any token shows the form; it is only checked when the form is sent
-    { name: 'reset-password', path: `/reset-password?token=${'a'.repeat(64)}`, heading: 'Set a new password', loggedIn: false, ar: { heading: 'تعيين كلمة مرور جديدة' } },
-    { name: '404', path: '/this-page-does-not-exist', heading: 'Page not found', loggedIn: false, ar: { heading: 'الصفحة غير موجودة' } },
-    { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true, ar: { heading: 'لوحة التحكم' } },
-    { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true, ar: { heading: 'الملف الشخصي' } },
-    // The sample users only: flow tests add and remove accounts meanwhile
-    { name: 'users', path: '/users?search=sample', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 23 (Page 1 of 2)', ar: { heading: 'المستخدمون', waitFor: 'عرض ٢٠ من ٢٣ (الصفحة ١ من ٢)' } },
-    // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table). Its own
-    // texts are English test content; in Arabic it checks the components right to left, with their own words
-    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], ar: { heading: 'UI kit', waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'] } },
-];
+// Automatic accessibility checks (axe) of every page (pages.js) in both themes and both languages: contrast, labels,
+// roles, landmarks, ... Serious and critical problems fail the test; the message lists each problem and where it is.
 
 const describeViolations = (violations) => violations
     .map((violation) => `${violation.id} (${violation.impact}): ${violation.help}\n${violation.nodes.map((node) => `  - ${node.target.join(' ')}`).join('\n')}`)
@@ -57,7 +43,7 @@ for (const theme of THEMES) {
         await page.goto('/profile');
         await pageReady(page, 'Profile');
         await page.getByRole('button', { name: 'Edit' }).click();
-        await expect(page.getByRole('dialog', { name: 'Edit profile' })).toBeVisible();
+        await dialogOpen(page.getByRole('dialog', { name: 'Edit profile' }));
 
         const { violations } = await new AxeBuilder({ page }).include('.ant-modal').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         const serious = violations.filter((violation) => ['serious', 'critical'].includes(violation.impact));

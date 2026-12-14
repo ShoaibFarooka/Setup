@@ -24,6 +24,11 @@ describe('Ant Design theme', () => {
         expect(token).not.toHaveProperty('borderRadius');
     });
 
+    test('reduced motion turns Ant Design\'s animations off; otherwise they stay on', () => {
+        expect(getAntdTheme('light', { reducedMotion: true }).token.motion).toBe(false);
+        expect(getAntdTheme('light').token).not.toHaveProperty('motion');
+    });
+
     test('the select looks like our inputs: their muted background and text size (rem turned into pixels)', () => {
         html.style.setProperty('--color-surface-muted', '#F1F3F9');
         html.style.setProperty('--font-size-md', '1rem');

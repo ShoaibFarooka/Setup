@@ -60,6 +60,9 @@ const Sidebar = () => {
     const [isOpen, setIsOpen] = useState(false);
     const sidebarRef = useRef(null);
     const menuRef = useRef(null);
+    // A press inside the sidebar, also in what it opened outside its box (the language menu is drawn at the end of the
+    // page, but React passes its events through the sidebar): set before the document hears the same press
+    const pressedInsideRef = useRef(false);
     const { data: user } = useMe();
     const logout = useLogout();
     const { t } = useLanguage();
@@ -100,14 +103,18 @@ const Sidebar = () => {
         menuRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' });
     }, [location.pathname, isOpen]);
 
-    // On small screens the sidebar slides in; a click outside closes it
+    // On small screens the sidebar slides in; a press outside closes it. Not a press in the language menu: it is
+    // outside the sidebar's box, and closing the drawer there lost the choice (on iPhones the drawer closed first).
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (sidebarRef.current && !sidebarRef.current.contains(event.target)) {
+            const inside = pressedInsideRef.current;
+            pressedInsideRef.current = false;
+            if (!inside && sidebarRef.current && !sidebarRef.current.contains(event.target)) {
                 setIsOpen(false);
             }
         };
 
+        pressedInsideRef.current = false;
         if (isOpen) {
             document.addEventListener('mousedown', handleClickOutside);
         }
@@ -129,7 +136,7 @@ const Sidebar = () => {
                 </div>
             }
             {isOpen && <div className={styles.backdrop} aria-hidden="true" />}
-            <nav ref={sidebarRef} className={clsx(styles.sidebar, isOpen ? styles.open : styles.closed)}>
+            <nav ref={sidebarRef} className={clsx(styles.sidebar, isOpen ? styles.open : styles.closed)} onMouseDown={() => { pressedInsideRef.current = true; }}>
                 <div className={styles.closeBar}>
                     <IconButton label={t('nav.closeMenu')} icon={<FiX size={20} />} onClick={closeDrawer} />
                 </div>

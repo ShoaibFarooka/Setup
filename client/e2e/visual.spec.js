@@ -1,23 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { THEMES, accounts, expect, fillMenu, pageReady, test, useLanguage, waitForTexts } from './fixtures';
+import { PAGES } from './pages';
 
 // Screenshots compared with approved ones (e2e/__screenshots__): an unintended visual change fails the test
 // and test-results/ gets the expected, actual and diff images. After an intended design change, look at the new
 // screenshots, then accept them with npm run e2e:update.
-// Runs per project: desktop at 1440px and 768px, mobile (a phone) at its own size.
-const PAGES = [
-    { name: 'login', path: '/login', heading: 'Log into your Account', loggedIn: false },
-    { name: 'forgot-password', path: '/forgot-password', heading: 'Reset your password', loggedIn: false },
-    // Any token shows the form; it is only checked when the form is sent
-    { name: 'reset-password', path: `/reset-password?token=${'a'.repeat(64)}`, heading: 'Set a new password', loggedIn: false },
-    { name: '404', path: '/this-page-does-not-exist', heading: 'Page not found', loggedIn: false },
-    { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
-    { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
-    // The sample users only: flow tests add and remove accounts meanwhile
-    { name: 'users', path: '/users?search=sample', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 23 (Page 1 of 2)' },
-    // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
-    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'], fullPage: true },
-];
+// Every page of pages.js. Runs per project: desktop at 1440px and 768px, the phones at their own size.
 
 // Values that change between runs (dates of the test data) are marked data-varies by the page: table cells are
 // masked, other elements drawn invisible (screenshot.css), since a mask would take their changing width
@@ -31,6 +19,14 @@ const BEHIND_BACKDROP = { threshold: 0.05 };
 const sizes = (projectName) => (projectName === 'desktop'
     ? [{ label: '1440', viewport: { width: 1440, height: 900 } }, { label: '768', viewport: { width: 768, height: 1024 } }]
     : [{ label: 'phone', viewport: null }]);
+
+// The small Android draws like mobile (same engine, Chromium): layout.spec.js checks its layout. The iPhone (WebKit,
+// Safari's engine) has its own screenshots in light and Arabic: the dark theme only changes colours, the same in every
+// engine.
+test.beforeEach(async ({ browserName }, testInfo) => {
+    test.skip(testInfo.project.name === 'android-small', 'same engine as mobile: layout.spec.js checks it');
+    test.skip(browserName === 'webkit' && testInfo.title.includes('dark'), 'the dark theme is checked in Chromium');
+});
 
 for (const theme of THEMES) {
     for (const { name, path, heading, loggedIn, account, waitFor, fullPage = false } of PAGES) {
@@ -57,6 +53,8 @@ for (const theme of THEMES) {
         await page.goto('/profile');
         await pageReady(page, 'Profile');
 
+        // The page behind the dialog at a fixed place: scrolling the button into view could stop a pixel apart on a phone
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await page.getByRole('button', { name: 'Log out of all devices' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -75,6 +73,9 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'Edit' }).click();
         const dialog = page.getByRole('dialog', { name: 'Edit profile' });
         await expect(dialog).toBeVisible();
+        // The page behind the dialog at a fixed place: on the iPhone (WebKit) opening it sometimes scrolls the page
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
         await expect(page).toHaveScreenshot(`profile-edit-dialog-${theme}.png`, BEHIND_BACKDROP);
         await dialog.getByRole('button', { name: 'Cancel' }).click();

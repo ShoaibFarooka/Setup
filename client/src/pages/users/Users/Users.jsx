@@ -11,7 +11,7 @@ import useSearchBox from '@/hooks/useSearchBox';
 import useLanguage from '@/hooks/useLanguage';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
 import RowActions from '@/components/RowActions/RowActions';
-import { Alert, Avatar, Badge, Button, Card, Input, Modal, PaginationHandler, Select, Skeleton, Table, confirm } from '@/components/ui';
+import { Alert, Avatar, Badge, Button, Card, FilterPanel, Input, Modal, PaginationHandler, Select, Skeleton, Table, confirm } from '@/components/ui';
 import { confirmDelete } from '@/utils/confirmDelete';
 import UserForm from './components/UserForm/UserForm';
 
@@ -138,23 +138,25 @@ const Users = () => {
                     value={searchText}
                     onChange={(event) => setSearchText(event.target.value)}
                 />
-                <Select
-                    aria-label={t('users.role')}
-                    className={styles.select}
-                    placeholder={t('users.allRoles')}
-                    options={ALL_ROLES.map((role) => ({ value: role, label: t(`roles.${role}`) }))}
-                    value={filters.role}
-                    onChange={(event) => setFilter('role', event.target.value)}
-                />
-                <Select
-                    aria-label={t('users.status')}
-                    className={styles.select}
-                    placeholder={t('users.allStatuses')}
-                    options={[{ value: 'active', label: t('users.active') }, { value: 'inactive', label: t('users.inactive') }]}
-                    value={filters.status}
-                    onChange={(event) => setFilter('status', event.target.value)}
-                />
-                <Select aria-label={t('users.sort')} className={styles.select} options={SORT_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))} value={sort} onChange={(event) => setSort(event.target.value)} />
+                <FilterPanel label={t('users.filters')} count={[filters.role, filters.status].filter(Boolean).length}>
+                    <Select
+                        aria-label={t('users.role')}
+                        className={styles.select}
+                        placeholder={t('users.allRoles')}
+                        options={ALL_ROLES.map((role) => ({ value: role, label: t(`roles.${role}`) }))}
+                        value={filters.role}
+                        onChange={(event) => setFilter('role', event.target.value)}
+                    />
+                    <Select
+                        aria-label={t('users.status')}
+                        className={styles.select}
+                        placeholder={t('users.allStatuses')}
+                        options={[{ value: 'active', label: t('users.active') }, { value: 'inactive', label: t('users.inactive') }]}
+                        value={filters.status}
+                        onChange={(event) => setFilter('status', event.target.value)}
+                    />
+                    <Select aria-label={t('users.sort')} className={styles.select} options={SORT_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))} value={sort} onChange={(event) => setSort(event.target.value)} />
+                </FilterPanel>
             </div>
 
             {users.isError && (

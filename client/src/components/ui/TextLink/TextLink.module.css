@@ -35,3 +35,11 @@
         color: var(--color-text);
     }
 }
+
+/* Touch screens: a link is a line of text, about 24px tall, below the 44px a finger needs. Padding on an inline
+   box makes it easier to hit without moving anything around it. */
+@media (pointer: coarse) {
+    .link {
+        padding-block: var(--space-2);
+    }
+}

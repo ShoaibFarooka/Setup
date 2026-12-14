@@ -1,4 +1,4 @@
-import { API, accounts, expect, pageReady, test } from './fixtures';
+import { API, accounts, chooseMenuItem, expect, openFilters, pageReady, save, test } from './fixtures';
 
 // The admin users list against the real API: pagination, search and the address keeping both.
 // The E2E server has the test accounts plus 23 sample users ("Sample User 01" ...). Lists and totals are checked on
@@ -39,7 +39,8 @@ test.describe('users list (admins)', () => {
 
     // Ant Design's scroll shadows reach 1px below the table: the box used to scroll up and down by that 1px, showing
     // a scrollbar of its own and taking the mouse wheel from the page
-    test('the table scrolls only sideways', async ({ page }) => {
+    test('the table scrolls only sideways', async ({ page, browserName, isMobile }) => {
+        test.skip(browserName === 'webkit' && isMobile, 'mobile WebKit has no mouse wheel');
         await expect(page.getByText('Showing 20 / 23 (Page 1 of 2)')).toBeVisible();
         const box = page.getByRole('region', { name: 'Users' });
         await box.hover();
@@ -47,6 +48,17 @@ test.describe('users list (admins)', () => {
 
         await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
         expect(await box.evaluate((el) => ({ top: el.scrollTop, scrollbar: el.offsetWidth - el.clientWidth }))).toEqual({ top: 0, scrollbar: 0 });
+    });
+
+    // Straight after each other: the second change keeps the first (useListParams; on iPhones it was lost)
+    test('two filters chosen one after the other both stay in the address', async ({ page }) => {
+        await openFilters(page);
+        await page.getByRole('combobox', { name: 'Role' }).selectOption('user');
+        await page.getByRole('combobox', { name: 'Status' }).selectOption('active');
+
+        await expect(page).toHaveURL(/[?&]role=user/);
+        await expect(page).toHaveURL(/[?&]status=active/);
+        await expect(page.getByText('Showing 20 / 23 (Page 1 of 2)')).toBeVisible();
     });
 });
 
@@ -71,27 +83,24 @@ test.describe('managing an account (admins)', () => {
         await form.getByRole('textbox', { name: 'Username', exact: true }).fill(account.username);
         await form.getByRole('textbox', { name: 'Email', exact: true }).fill(account.email);
         await form.getByRole('textbox', { name: 'Password', exact: true }).fill(account.password);
-        await form.getByRole('button', { name: 'Save' }).click();
-        await expect(form).toBeHidden();
+        await save(form);
         const row = page.getByRole('row').filter({ hasText: account.name });
+        const actions = row.getByRole('button', { name: `Actions for ${account.name}` });
         await expect(row.getByText('Active', { exact: true })).toBeVisible();
         expect((await login()).status()).toBe(200);
 
-        await row.getByRole('button', { name: `Actions for ${account.name}` }).click();
-        await page.getByRole('menuitem', { name: 'Deactivate' }).click();
+        await chooseMenuItem(page, actions, 'Deactivate');
         await page.getByRole('dialog').getByRole('button', { name: 'Deactivate' }).click();
         await expect(row.getByText('Inactive', { exact: true })).toBeVisible();
         const refused = await login();
         expect(refused.status()).toBe(403);
         expect((await refused.json()).message).toBe('This account has been deactivated');
 
-        await row.getByRole('button', { name: `Actions for ${account.name}` }).click();
-        await page.getByRole('menuitem', { name: 'Activate' }).click();
+        await chooseMenuItem(page, actions, 'Activate');
         await expect(row.getByText('Active', { exact: true })).toBeVisible();
         expect((await login()).status()).toBe(200);
 
-        await row.getByRole('button', { name: `Actions for ${account.name}` }).click();
-        await page.getByRole('menuitem', { name: 'Delete' }).click();
+        await chooseMenuItem(page, actions, 'Delete');
         await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
         await expect(page.getByText(`No users match "${account.username}"`)).toBeVisible();
         expect((await login()).status()).toBe(401);

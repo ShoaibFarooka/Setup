@@ -2,3 +2,19 @@
 .select {
     width: 100%;
 }
+
+/* Touch screens: Ant Design's "clear" and "remove this choice" crosses are 12px. An invisible area around each one
+   (40px) makes them easy to hit without changing how they look. */
+@media (pointer: coarse) {
+    /* (the clear cross is positioned already) */
+    .select :global(.ant-select-selection-item-remove) {
+        position: relative;
+    }
+
+    .select :global(.ant-select-clear)::after,
+    .select :global(.ant-select-selection-item-remove)::after {
+        position: absolute;
+        inset: -14px;
+        content: '';
+    }
+}

@@ -18,6 +18,15 @@ html {
     text-size-adjust: 100%;
 }
 
+/* Small screens have a fixed top bar (Sidebar): what the page scrolls into view (a searchable dropdown opening on a
+   phone, a field with an error) stops below it, with its label, instead of under it. Same height as the space
+   AppLayout leaves for it. */
+@media (max-width: 768px) {
+    html {
+        scroll-padding-block-start: calc(var(--control-height-md) + var(--space-4) + var(--space-6));
+    }
+}
+
 body {
     margin: 0;
     padding: 0;
@@ -91,14 +100,18 @@ html.theme-transition *::after {
         stroke var(--duration-base) var(--easing), box-shadow var(--duration-base) var(--easing);
 }
 
-/* People who asked their system for less motion get (almost) none */
+/* People who asked their system for less motion get (almost) none. Transitions are switched off, never made very
+   short: a duration on every element turns any change of position into a transition (transition-property is "all"
+   by default), so code that moves an element and measures it at once reads the old place. Ant Design's popups do
+   that, and their lists and menus opened off screen on phones with "Remove animations" (a Galaxy S22). Ant Design's
+   own animations are off for them too (ui/UiProvider), so nothing waits for a transition to end. */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
-        /* stylelint-disable declaration-no-important, declaration-property-value-disallowed-list -- the one place that must win over every component, with a near-zero time */
+        /* stylelint-disable declaration-no-important, declaration-property-value-disallowed-list -- the one place that must win over every component: animations end at once, transitions do not run */
         animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
+        transition: none !important;
         /* stylelint-enable declaration-no-important, declaration-property-value-disallowed-list */
     }
 }
