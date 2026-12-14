@@ -24,8 +24,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 - **Phones:** `e2e/layout.spec.js` checks every page in both languages on every device: never wider than the screen, 16px text in fields on phones (iPhones zoom into smaller), searchable dropdowns opening on screen above a keyboard, Ant Design's lists and menus with reduced motion. A new form dialog goes into its list. Emulation has limits (no keyboard, no notch): before a release, check a real Android phone and a real iPhone (README "Real phones").
 - **`PAGES` entries** (`e2e/pages.js`): `account: 'admin'` for pages behind a role, `waitFor: '<text>'` when the page loads data after its heading, and values that change between runs (dates, ids) are marked `data-varies` by the page (a table column with `onCell: () => ({ 'data-varies': '' })`, other elements directly), so screenshots leave them out; never mask by position.
 - **Looks:** `e2e/visual.spec.js` compares screenshots with the approved ones in `e2e/__screenshots__` (desktop 1440 and 768px, a phone, and an iPhone in WebKit; light and dark, the iPhone in light and Arabic). A new page or a new menu or dialog goes into it.
-  - **An unintended difference is a bug:** read the expected, actual and diff images in `test-results/`, and fix the cause.
-  - **After an intended change:** update only the changed pages' screenshots (`npx playwright test e2e/visual.spec.js -g "<page>" --update-snapshots`; `npm run e2e:update` redoes all of them, for shared changes), then **open and read every new or changed screenshot** before saying the work is done. Never update screenshots without looking at them.
+  - **An unintended difference is a bug** (fix the cause); after an intended change, update only the changed pages and **look at every new or changed screenshot** before saying the work is done: the `screenshots` skill has the steps. Never update screenshots without looking at them.
 - **Data:** never confirm actions on shared accounts that would disturb other tests running in parallel (for example "log out everywhere" and the password reset: each has its own account and runs on one project only). Flow tests that create records make their own, uniquely named (and delete them), and every list total or screenshot looks only at records the flow tests never touch (the Users checks search for the 23 sample users: `?search=sample`).
 - **Emails:** the E2E server writes them to a temporary outbox instead of sending; read them with `clearEmail(to)` / `readEmail(to)` from `e2e/fixtures.js`.
 - **Report** what was run, which screenshots you looked at, what you found and fixed, and anything not covered.
@@ -39,7 +38,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 - **Errors:** always `ApiError` (`status`, `message`, `errors`, `data`, `requestId`). Display text via `getErrorMessage(error)`. Failed mutations show a message automatically; set `meta: { silentError: true }` only when the component shows the error itself.
 - **Query keys** only from `hooks/queryKeys.js`. After a mutation changes data, invalidate the affected keys in its `onSuccess`.
 - **State:** server data in the TanStack Query cache (never copied into context or state); the session in `AuthProvider` / `useAuth()`; component UI state in `useState`. No Redux.
-- **Config:** only `src/config/appConfig.js` reads `import.meta.env`. A new variable needs `appConfig`, `.env.example` and the README table. One exception: a build-time switch that must remove code is checked where that code is, since the bundler only drops it then (`VITE_UI_KIT` in `router/RouteConfig.jsx`, the E2E build's UI kit page). Never put secrets in `VITE_` variables (they are built into the app).
+- **Config:** only `src/config/appConfig.js` reads `import.meta.env`; adding a variable: the `new-env-variable` skill. One exception: a build-time switch that must remove code is checked where that code is, since the bundler only drops it then (`VITE_UI_KIT` in `router/RouteConfig.jsx`, the E2E build's UI kit page). Never put secrets in `VITE_` variables (they are built into the app).
 
 ## Loading data (details in README "Loading data")
 
@@ -47,7 +46,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 - Never a full-screen loader or an empty page while a page's data loads; full-screen loaders are only for the app frame (session check, a page's code, blocking actions like logging out).
 - A refetch or the next page keeps the current content on screen (`keepPreviousData`, dimmed); no skeleton again.
 
-## Lists (details and the recipe in README "Lists with pagination")
+## Lists (the `list-page` skill has the steps; details in README "Lists with pagination")
 
 - The server pages every list (contract in `../CLAUDE.md`); never fetch everything and page in the browser.
 - Page, search, sort and filters live in the URL via `useListParams` (`filters: [...]`, `setFilter`, and `setFilters` for several at once); search boxes use `useSearchBox`; services leave empty values out (`withoutEmpty`); query keys include every parameter (`queryKeys.<feature>.list(params)`) and the hook uses `placeholderData: keepPreviousData`.
@@ -83,7 +82,7 @@ Unit tests run in jsdom: no layout, no media queries, no real server. They canno
 
 ## Structure and style
 
-- New feature: follow "Adding a new feature" in `README.md` (service, query keys, hooks, validation schema, page, route + menu, tests).
+- New feature: the `new-feature` skill (README "Adding a new feature" has the details).
 - Pages grouped by feature (`pages/<feature>/<Page>/`), never by role: who may open a page is decided only by the route's `roles`.
 - Components/providers PascalCase in their own folder with their CSS module; hooks `useX.js`; other modules camelCase.
 - Imports from `src/` use the `@/` alias (`@/hooks/useMe`), in `src` and in tests; `./` only for files in the same folder or below (a page's own CSS or subcomponents). Never `../` into another part of `src`.
