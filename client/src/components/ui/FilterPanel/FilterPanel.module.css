@@ -1,0 +1,27 @@
+/* Wider screens: no button, and the panel's fields are items of the toolbar itself (display: contents) */
+.toggle {
+    display: none;
+}
+
+.panel {
+    display: contents;
+}
+
+/* Phones: the button beside the search; the fields below it, on their own lines, only while open */
+@media (max-width: 480px) {
+    .toggle {
+        display: flex;
+        flex: none;
+    }
+
+    .panel {
+        display: none;
+        flex-basis: 100%;
+        flex-wrap: wrap;
+        gap: var(--space-3);
+    }
+
+    .open {
+        display: flex;
+    }
+}

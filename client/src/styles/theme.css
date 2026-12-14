@@ -120,7 +120,7 @@
 /* Touch screens: controls a finger can hit reliably (44px is the usual minimum) */
 @media (pointer: coarse) {
     :root {
-        --control-height-sm: 40px;
+        --control-height-sm: 44px;   /* the row actions, pagination and other small buttons too */
         --control-height-md: 44px;
         --control-height-lg: 48px;
     }

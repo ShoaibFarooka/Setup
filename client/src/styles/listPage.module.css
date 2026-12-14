@@ -50,8 +50,13 @@
     unicode-bidi: isolate;
 }
 
+/* Phones: the search shares its line with the Filters button (FilterPanel); the filters, when open, take a line each */
 @media (max-width: 480px) {
-    .search,
+    .search {
+        flex: 1 1 0;
+        min-inline-size: 0;
+    }
+
     .select {
         flex-basis: 100%;
     }

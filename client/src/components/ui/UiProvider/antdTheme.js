@@ -27,7 +27,8 @@ const NUMBER_VARIABLES = {
     controlHeight: '--control-height-md',
 };
 
-export const getAntdTheme = (theme) => {
+// reducedMotion: Ant Design without animations (UiProvider explains why)
+export const getAntdTheme = (theme, { reducedMotion = false } = {}) => {
     const styles = getComputedStyle(document.documentElement);
     const read = (variable) => styles.getPropertyValue(variable).trim();
     const token = {};
@@ -60,6 +61,10 @@ export const getAntdTheme = (theme) => {
             ...(placeholder && { colorTextPlaceholder: placeholder }),
             ...(!Number.isNaN(fontSize) && { fontSize }),
         };
+    }
+
+    if (reducedMotion) {
+        token.motion = false;
     }
 
     return {

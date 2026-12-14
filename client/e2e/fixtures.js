@@ -39,9 +39,28 @@ export const test = base.extend({
 export const pageReady = async (page, heading) => {
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await page.evaluate(() => Promise.all(document.getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished.catch(() => {}))));
+    await animationsDone(page);
+};
+
+// Waits for the running entry animations to end. Endless ones (spinners, skeletons) are not waited for; one cancelled
+// meanwhile counts as ended.
+const animationsDone = (page) => page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+    .map((animation) => animation.finished.catch(() => {}))));
+
+// dialogOpen(dialog): the dialog is on screen and fully opaque. Visible is not enough: Ant Design's dialog first waits
+// at opacity 0 to start its zoom (on the iPhone a moment longer), so axe measured its Save button half faded in.
+export const dialogOpen = async (dialog) => {
+    await expect(dialog).toBeVisible();
+    const opacity = () => dialog.evaluate((element) => {
+        let value = 1;
+        for (let node = element; node; node = node.parentElement) {
+            value *= Number(getComputedStyle(node).opacity);
+        }
+        return value;
+    });
+    await expect.poll(opacity, { message: 'the dialog is fully opaque' }).toBe(1);
+    await animationsDone(dialog.page());
 };
 
 // A PAGES entry's waitFor: one text, or several (a page whose parts load separately), each visible
@@ -70,6 +89,45 @@ export const choose = async (page, select, search, { text = search, exact = true
         }
         await expect(chosen.first()).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 20000 });
+};
+
+// chooseMenuItem(page, opener, name): opens a menu with its button (opener) and clicks one of its items, then checks
+// that the menu closed, which it does once the item takes the click. The iPhone engine (WebKit) under load sometimes
+// loses a tap while the menu opens, and the menu stays open: so the tap is tried again (reopening the menu if it
+// closed) until it closes, within the time limit.
+export const chooseMenuItem = async (page, opener, name) => {
+    const item = page.getByRole('menuitem', { name });
+    await expect(async () => {
+        if (!await item.isVisible()) {
+            await opener.click({ timeout: 5000 });
+        }
+        await item.click({ timeout: 5000 });
+        await expect(item).toBeHidden({ timeout: 2000 });
+    }).toPass({ timeout: 20000 });
+};
+
+// save(dialog, name = 'Save'): clicks the dialog's button and checks that the dialog closed (the save succeeded). A
+// lost tap (see chooseMenuItem) leaves the dialog open with nothing sent, so the button is clicked again; never while
+// it is saving (a loading button is disabled), so a slow answer is waited for and the record is never sent twice.
+// For a save that should fail (the dialog stays open), click the button directly.
+export const save = async (dialog, name = 'Save') => {
+    const button = dialog.getByRole('button', { name });
+    await expect(async () => {
+        // ui/Button is disabled while loading
+        if (await dialog.isVisible() && await button.isEnabled()) {
+            await button.click({ timeout: 5000 });
+        }
+        await expect(dialog).toBeHidden({ timeout: 5000 });
+    }).toPass({ timeout: 30000 });
+};
+
+// openFilters(page): on phones a list's filters and sort are behind a "Filters" button (ui/FilterPanel); this opens
+// them, and does nothing on wider screens, where they are always shown
+export const openFilters = async (page) => {
+    const button = page.getByRole('button', { name: /^Filters/ });
+    if (await button.isVisible()) {
+        await button.click();
+    }
 };
 
 // The E2E server does not send emails: it writes each one to this folder as <recipient>.json (the newest per

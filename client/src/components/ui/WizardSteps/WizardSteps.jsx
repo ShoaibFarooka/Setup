@@ -16,7 +16,7 @@ const WizardSteps = ({ steps, current, onOpen, label, formatNumber = String }) =
                     <li key={step} className={clsx(styles.step, styles[state])} aria-current={state === 'current' ? 'step' : undefined}>
                         {state === 'done' ? (
                             // Its name is the step's: on phones the label is hidden from sight only
-                            <Button variant="ghost" size="sm" icon={number} onClick={() => onOpen(index)}>
+                            <Button variant="ghost" size="sm" className={styles.doneButton} icon={number} onClick={() => onOpen(index)}>
                                 <span className={styles.label}>{step}</span>
                             </Button>
                         ) : (

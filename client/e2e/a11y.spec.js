@@ -1,21 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import { THEMES, accounts, expect, pageReady, test, waitForTexts } from './fixtures';
+import { THEMES, accounts, dialogOpen, expect, pageReady, test, waitForTexts } from './fixtures';
+import { PAGES } from './pages';
 
-// Automatic accessibility checks (axe) of every page in both themes: contrast, labels, roles, landmarks, ...
-// Serious and critical problems fail the test; the message lists each problem and where it is.
-const PAGES = [
-    { name: 'login', path: '/login', heading: 'Log into your Account', loggedIn: false },
-    { name: 'forgot-password', path: '/forgot-password', heading: 'Reset your password', loggedIn: false },
-    // Any token shows the form; it is only checked when the form is sent
-    { name: 'reset-password', path: `/reset-password?token=${'a'.repeat(64)}`, heading: 'Set a new password', loggedIn: false },
-    { name: '404', path: '/this-page-does-not-exist', heading: 'Page not found', loggedIn: false },
-    { name: 'dashboard', path: '/dashboard', heading: 'Dashboard', loggedIn: true },
-    { name: 'profile', path: '/profile', heading: 'Profile', loggedIn: true },
-    // The sample users only: flow tests add and remove accounts meanwhile
-    { name: 'users', path: '/users?search=sample', heading: 'Users', loggedIn: true, account: 'admin', waitFor: 'Showing 20 / 23 (Page 1 of 2)' },
-    // Every ui component (only in the E2E build): waits for the parts that load on first use (select, table)
-    { name: 'ui-kit', path: '/ui-kit', heading: 'UI kit', loggedIn: false, waitFor: ['Saudi Arabia', 'Grace Hopper', 'First tab'] },
-];
+// Automatic accessibility checks (axe) of every page (pages.js) in both themes: contrast, labels, roles, landmarks,
+// ... Serious and critical problems fail the test; the message lists each problem and where it is.
 
 const describeViolations = (violations) => violations
     .map((violation) => `${violation.id} (${violation.impact}): ${violation.help}\n${violation.nodes.map((node) => `  - ${node.target.join(' ')}`).join('\n')}`)
@@ -47,7 +35,7 @@ for (const theme of THEMES) {
         await page.goto('/profile');
         await pageReady(page, 'Profile');
         await page.getByRole('button', { name: 'Edit' }).click();
-        await expect(page.getByRole('dialog', { name: 'Edit profile' })).toBeVisible();
+        await dialogOpen(page.getByRole('dialog', { name: 'Edit profile' }));
 
         const { violations } = await new AxeBuilder({ page }).include('.ant-modal').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         const serious = violations.filter((violation) => ['serious', 'critical'].includes(violation.impact));

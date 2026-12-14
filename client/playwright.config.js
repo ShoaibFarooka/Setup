@@ -37,6 +37,11 @@ export default defineConfig({
         { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
         // A phone: small screen, touch, mobile browser
         { name: 'mobile', use: { ...devices['Pixel 7'] } },
+        // Most people use the app on a phone: a small Android (360px, Chromium) and a small iPhone in WebKit, Safari's
+        // engine (npx playwright install webkit). Both run every flow and the layout checks (layout.spec.js); the
+        // iPhone also has its own screenshots (Safari draws differently), the small Android none (same engine as mobile).
+        { name: 'android-small', use: { ...devices['Galaxy S8'] } },
+        { name: 'iphone', use: { ...devices['iPhone SE (3rd gen)'] } },
     ],
     webServer: [
         {

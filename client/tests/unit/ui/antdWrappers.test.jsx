@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AntdButton from 'antd/es/button';
+import antdThemes from 'antd/es/theme';
 import ThemeProvider from '@/contexts/ThemeProvider';
 import { Button, DropdownMenu, Modal, Table, Tabs, Tooltip, UiProvider, confirm, toast } from '@/components/ui';
 // The registration UiProvider does, to see what toast passes to Ant Design
@@ -56,6 +57,32 @@ describe('Table', () => {
         expect(await screen.findByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
         expect(screen.getByRole('cell', { name: 'Chair' })).toBeInTheDocument();
         expect(screen.getByRole('cell', { name: 'Desk' })).toBeInTheDocument();
+    });
+
+    // On phones each row is a card (Table.module.css): the cells say which part of it they are, lines say their name
+    test('marks each cell with its part of a phone card: title, status, actions, or a named line', async () => {
+        const cardColumns = [
+            { key: 'name', title: 'Name', dataIndex: 'name' },
+            { key: 'type', title: 'Type', dataIndex: 'type', onCell: () => ({ 'data-varies': '' }) },
+            { key: 'status', title: 'Status', dataIndex: 'status' },
+            { key: 'actions', title: 'Actions', render: () => 'menu' },
+        ];
+        renderUi(<Table label="Products" columns={cardColumns} data={[{ id: 1, name: 'Chair', type: 'Wood', status: 'Active' }]} />);
+
+        const cell = (name) => screen.findByRole('cell', { name });
+        expect(await cell('Chair')).toHaveAttribute('data-card', 'title');
+        expect(await cell('Wood')).toHaveAttribute('data-card', 'field');
+        expect(await cell('Wood')).toHaveAttribute('data-label', 'Type');
+        // A column's own cell attributes stay
+        expect(await cell('Wood')).toHaveAttribute('data-varies', '');
+        expect(await cell('Active')).toHaveAttribute('data-card', 'status');
+        expect(await cell('menu')).toHaveAttribute('data-card', 'actions');
+    });
+
+    test('cards={false} keeps a plain table on phones', async () => {
+        renderUi(<Table label="Products" columns={columns} data={[{ id: 1, name: 'Chair' }]} cards={false} />);
+
+        expect(await screen.findByRole('cell', { name: 'Chair' })).not.toHaveAttribute('data-card');
     });
 
     test('says so when there are no rows', async () => {
@@ -156,5 +183,48 @@ describe('toast and confirm', () => {
         await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
         expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+});
+
+// Ant Design's popups move into place and measure themselves at once, or wait for their opening animation; with the
+// very short transitions base.css once gave people who asked for less motion, they stayed off screen. So for them
+// Ant Design runs without animations.
+describe('UiProvider and reduced motion', () => {
+    const matchMedia = window.matchMedia;
+    let reduced;
+    let listeners;
+
+    beforeEach(() => {
+        reduced = false;
+        listeners = new Set();
+        window.matchMedia = (query) => ({
+            ...matchMedia(query),
+            matches: query === '(prefers-reduced-motion: reduce)' && reduced,
+            addEventListener: (type, listener) => listeners.add(listener),
+            removeEventListener: (type, listener) => listeners.delete(listener),
+        });
+    });
+
+    afterEach(() => {
+        window.matchMedia = matchMedia;
+    });
+
+    const Motion = () => <span>{antdThemes.useToken().token.motion ? 'animated' : 'still'}</span>;
+
+    test('Ant Design animates normally, and stops when the system asks for less motion', () => {
+        renderUi(<Motion />);
+        expect(screen.getByText('animated')).toBeInTheDocument();
+
+        reduced = true;
+        act(() => listeners.forEach((listener) => listener()));
+
+        expect(screen.getByText('still')).toBeInTheDocument();
+    });
+
+    test('a system that already asks for less motion gets Ant Design without animations from the start', () => {
+        reduced = true;
+        renderUi(<Motion />);
+
+        expect(screen.getByText('still')).toBeInTheDocument();
     });
 });

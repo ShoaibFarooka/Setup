@@ -10,7 +10,7 @@ import useListParams from '@/hooks/useListParams';
 import useSearchBox from '@/hooks/useSearchBox';
 import PageHeader from '@/components/layout/PageHeader/PageHeader';
 import RowActions from '@/components/RowActions/RowActions';
-import { Alert, Avatar, Badge, Button, Card, Input, Modal, PaginationHandler, Select, Skeleton, Table, confirm } from '@/components/ui';
+import { Alert, Avatar, Badge, Button, Card, FilterPanel, Input, Modal, PaginationHandler, Select, Skeleton, Table, confirm } from '@/components/ui';
 import { confirmDelete } from '@/utils/confirmDelete';
 import UserForm from './components/UserForm/UserForm';
 
@@ -139,9 +139,11 @@ const Users = () => {
                     value={searchText}
                     onChange={(event) => setSearchText(event.target.value)}
                 />
-                <Select aria-label="Role" className={styles.select} placeholder="All roles" options={ROLE_OPTIONS} value={filters.role} onChange={(event) => setFilter('role', event.target.value)} />
-                <Select aria-label="Status" className={styles.select} placeholder="All statuses" options={STATUS_OPTIONS} value={filters.status} onChange={(event) => setFilter('status', event.target.value)} />
-                <Select aria-label="Sort users" className={styles.select} options={SORT_OPTIONS} value={sort} onChange={(event) => setSort(event.target.value)} />
+                <FilterPanel label="Filters" count={[filters.role, filters.status].filter(Boolean).length}>
+                    <Select aria-label="Role" className={styles.select} placeholder="All roles" options={ROLE_OPTIONS} value={filters.role} onChange={(event) => setFilter('role', event.target.value)} />
+                    <Select aria-label="Status" className={styles.select} placeholder="All statuses" options={STATUS_OPTIONS} value={filters.status} onChange={(event) => setFilter('status', event.target.value)} />
+                    <Select aria-label="Sort users" className={styles.select} options={SORT_OPTIONS} value={sort} onChange={(event) => setSort(event.target.value)} />
+                </FilterPanel>
             </div>
 
             {users.isError && (

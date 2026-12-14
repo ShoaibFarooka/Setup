@@ -55,7 +55,7 @@ Test in proportion to what the change touches; the full run is for shared parts,
 | Level | When | What runs |
 |---|---|---|
 | **1. Targeted** (while working) | every change | unit tests of the changed files; the E2E spec of the affected flow or page (desktop only while iterating); for a visible change, the screenshots of that page only, looked at |
-| **2. Part** (task done) | before reporting a task as done | the full unit suite of each part that changed; the affected E2E specs on both devices (desktop and mobile) |
+| **2. Part** (task done) | before reporting a task as done | the full unit suite of each part that changed; the affected E2E specs on every device (`desktop`, `mobile`, `android-small`, `iphone`: most people use the app on a phone) |
 | **3. Full** | the change touches something shared (below), before a push, or when the user asks | both parts: `npm run lint`, `npm test`; client `npm run build` and the full `npm run e2e` |
 
 **Shared (level 3):** the API contract or an endpoint the client uses, auth and sessions, `router/`, `components/layout/`, `styles/theme.css` or `base.css`, a ui component used on many pages, `lib/`, `app.js` and global middleware, `app.config.js`, the E2E setup (`e2e-server.js`, accounts, `fixtures.js`, `playwright.config.js`), dependencies. Unsure: choose the higher level.
