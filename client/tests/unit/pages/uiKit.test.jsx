@@ -7,6 +7,8 @@ import UiKit from '@/pages/uiKit/UiKit/UiKit';
 // The E2E build's UI kit page (e2e/a11y.spec.js, visual.spec.js and ui-kit.spec.js check it in a browser): here
 // only that it renders every section, so a broken component shows up in the unit tests too
 describe('UI kit page', () => {
+    // Its own time limit: it loads Ant Design's select and table on first use, which in the full run with coverage
+    // (many test files at once) took about 10 seconds of the 15 every test gets
     test('shows every section and its components', async () => {
         render(
             <ThemeProvider>
@@ -23,5 +25,5 @@ describe('UI kit page', () => {
         // The parts that load on first use
         expect(await screen.findByRole('combobox', { name: 'Country' })).toBeInTheDocument();
         expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
-    });
+    }, 30000);
 });
